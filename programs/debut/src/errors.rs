@@ -37,6 +37,12 @@ pub enum DebutError {
     OutsideWindow,
     #[msg("observations are too close together")]
     TooSoon,
+    #[msg("too early")]
+    TooEarly,
+    #[msg("not enough observations to settle")]
+    NotEnoughSamples,
+    #[msg("market has enough observations and must be settled instead")]
+    CanSettle,
 }
 
 impl From<MathError> for DebutError {

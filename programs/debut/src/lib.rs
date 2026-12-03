@@ -36,4 +36,12 @@ pub mod debut {
     pub fn observe(ctx: Context<Observe>) -> Result<()> {
         instructions::source::observe(ctx)
     }
+
+    pub fn settle(ctx: Context<Resolve>) -> Result<()> {
+        instructions::settle::settle(ctx)
+    }
+
+    pub fn void(ctx: Context<Resolve>) -> Result<()> {
+        instructions::settle::void(ctx)
+    }
 }
