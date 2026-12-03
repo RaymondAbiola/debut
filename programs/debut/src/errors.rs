@@ -43,6 +43,8 @@ pub enum DebutError {
     NotEnoughSamples,
     #[msg("market has enough observations and must be settled instead")]
     CanSettle,
+    #[msg("market has not been settled or voided yet")]
+    NotResolved,
 }
 
 impl From<MathError> for DebutError {

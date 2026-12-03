@@ -44,4 +44,12 @@ pub mod debut {
     pub fn void(ctx: Context<Resolve>) -> Result<()> {
         instructions::settle::void(ctx)
     }
+
+    pub fn claim_position(ctx: Context<ClaimPosition>) -> Result<()> {
+        instructions::claim::claim_position(ctx)
+    }
+
+    pub fn claim_lp(ctx: Context<ClaimLp>) -> Result<()> {
+        instructions::claim::claim_lp(ctx)
+    }
 }
