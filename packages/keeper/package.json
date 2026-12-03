@@ -1,0 +1,25 @@
+{
+  "name": "@debut/keeper",
+  "version": "0.1.0",
+  "description": "Observes Debut launch pools and settles markets",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "debut-keeper": "./src/cli.ts"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc -p ."
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "dependencies": {
+    "@debut/sdk": "workspace:*",
+    "@solana/kit": "^8.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}
