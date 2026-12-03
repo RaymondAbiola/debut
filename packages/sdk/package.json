@@ -9,9 +9,19 @@
     "./math": "./src/math.ts"
   },
   "scripts": {
-    "test": "node --test test/*.test.ts"
+    "test": "node --test test/math.test.ts test/quote.test.ts",
+    "typecheck": "tsc -p ."
   },
   "engines": {
     "node": ">=22.18"
+  },
+  "dependencies": {
+    "@solana/kit": "^8.6.0"
+  },
+  "devDependencies": {
+    "@solana-program/token": "^0.18.0",
+    "@types/node": "^26.6.11",
+    "litesvm": "^1.6.3",
+    "typescript": "^7.0.2"
   }
 }
