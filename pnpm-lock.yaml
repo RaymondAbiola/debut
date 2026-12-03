@@ -8,6 +8,31 @@ importers:
 
   .: {}
 
+  packages/demo:
+    dependencies:
+      '@debut/keeper':
+        specifier: workspace:*
+        version: link:../keeper
+      '@debut/sdk':
+        specifier: workspace:*
+        version: link:../sdk
+      '@solana-program/system':
+        specifier: ^0.14.0
+        version: 0.14.1(@solana/kit@8.6.0(typescript@7.0.2))
+      '@solana-program/token':
+        specifier: ^0.18.0
+        version: 0.18.0(@solana/kit@8.6.0(typescript@7.0.2))
+      '@solana/kit':
+        specifier: ^8.6.0
+        version: 8.6.0(typescript@7.0.2)
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+
   packages/keeper:
     dependencies:
       '@debut/sdk':

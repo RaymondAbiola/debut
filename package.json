@@ -3,8 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:program": "scripts/build-program.sh",
     "test": "pnpm -r test",
-    "build": "pnpm -r build"
+    "test:e2e": "pnpm --filter @debut/sdk test:e2e",
+    "typecheck": "pnpm -r typecheck",
+    "demo": "pnpm --filter @debut/demo demo"
   },
   "engines": {
     "node": ">=22"

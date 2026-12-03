@@ -18,8 +18,7 @@ import {
 } from "@solana/kit";
 import { decodeMarket } from "@debut/sdk";
 
-export function connect(rpcUrl: string) {
-  const wsUrl = rpcUrl.replace(/^http/, "ws");
+export function connect(rpcUrl: string, wsUrl = process.env.WS_URL ?? defaultWs(rpcUrl)) {
   const rpc = createSolanaRpc(rpcUrl);
   const rpcSubscriptions = createSolanaRpcSubscriptions(wsUrl);
   const sendAndConfirm = sendAndConfirmTransactionFactory({ rpc, rpcSubscriptions });
@@ -50,6 +49,13 @@ export function connect(rpcUrl: string) {
   }
 
   return { rpc, fetchMarket, chainTime, send };
+}
+
+// a local validator serves websockets one port above rpc
+function defaultWs(rpcUrl: string) {
+  const ws = rpcUrl.replace(/^http/, "ws");
+  const m = ws.match(/:(\d+)(\/|$)/);
+  return m ? ws.replace(`:${m[1]}`, `:${Number(m[1]) + 1}`) : ws;
 }
 
 /** Loads a Solana CLI keypair file. The bytes never leave this process. */

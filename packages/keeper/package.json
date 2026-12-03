@@ -4,6 +4,10 @@
   "description": "Observes Debut launch pools and settles markets",
   "license": "MIT",
   "type": "module",
+  "exports": {
+    "./chain": "./src/chain.ts",
+    "./plan": "./src/plan.ts"
+  },
   "bin": {
     "debut-keeper": "./src/cli.ts"
   },
