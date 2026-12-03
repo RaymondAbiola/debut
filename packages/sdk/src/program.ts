@@ -237,6 +237,6 @@ export function label(text: string): Uint8Array {
   return out;
 }
 
-export function labelText(bytes: Uint8Array): string {
-  return new TextDecoder().decode(bytes).replace(/\0+$/, "");
+export function labelText(bytes: ArrayLike<number>): string {
+  return new TextDecoder().decode(Uint8Array.from(bytes)).replace(/\0+$/, "");
 }

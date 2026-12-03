@@ -1,0 +1,270 @@
+// Runs the real program in litesvm. Build it first:
+//   cd programs/debut && cargo-build-sbf --tools-version v1.58 --sbf-out-dir ../../target/deploy
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { generateKeyPairSigner, type Address, type KeyPairSigner } from "@solana/kit";
+import * as sdk from "../src/index.ts";
+import { Harness, haveProgram } from "./harness.ts";
+
+const ONE = 1_000_000n;
+const DEC = 6;
+const skip = haveProgram ? false : "program not built (target/deploy/debut.so)";
+
+async function readMarket(h: Harness, market: Address) {
+  return sdk.decodeMarket(h.data(market)!);
+}
+
+async function setup(h: Harness, id: bigint, backing = 10_000n * ONE) {
+  const creator = await h.user();
+  const creatorUsdc = await h.tokenAccount(h.usdc, creator.address, 50_000n * ONE);
+  const t0 = h.now;
+  const args: sdk.CreateMarketArgs = {
+    id,
+    label: sdk.label("LAUNCH"),
+    mu: sdk.fdvToX(400e6),
+    sigma: sdk.fromNumber(0.8),
+    sigmaFloor: sdk.fromNumber(0.05),
+    backing,
+    feeBps: 100,
+    tradingEnd: t0 + 1_000n,
+    settleTime: t0 + 90_000n,
+    window: 3_600n,
+    spacing: 60n,
+    grace: 3_600n,
+    minSamples: 5,
+  };
+  const { instruction, market } = await sdk.ix.createMarket({
+    creator,
+    collateralMint: h.usdc,
+    creatorCollateral: creatorUsdc,
+    args,
+  });
+  await h.send(creator, [instruction], "create_market");
+  return { creator, creatorUsdc, market, args };
+}
+
+async function trader(h: Harness, amount = 10_000n * ONE) {
+  const s = await h.user();
+  return { s, usdc: await h.tokenAccount(h.usdc, s.address, amount) };
+}
+
+async function doTrade(h: Harness, market: Address, who: { s: KeyPairSigner; usdc: Address }, target: { mu: bigint; sigma: bigint }) {
+  const m = await readMarket(h, market);
+  const q = sdk.quoteTrade(m, target);
+  const before = h.balance(who.usdc);
+  const { instruction, position } = await sdk.ix.trade({
+    market,
+    collateralMint: h.usdc,
+    trader: who.s,
+    traderCollateral: who.usdc,
+    tradeIndex: m.tradeCount,
+    args: { ...target, xHat: q.xHat, maxCollateral: q.collateral },
+  });
+  await h.send(who.s, [instruction], "trade");
+  assert.equal(before - h.balance(who.usdc), q.total, "charged exactly the quote");
+  return { q, position };
+}
+
+// what the program should pay, recomputed independently from the sdk math
+function expectedPosition(p: sdk.Position, outcome: bigint) {
+  const c = p.collateral * 10n ** BigInt(12 - DEC);
+  const f = { mu: p.fMu, sigma: p.fSigma, k: p.k };
+  const g = { mu: p.gMu, sigma: p.gSigma, k: p.k };
+  const v = sdk.floorToDecimals(c + sdk.positionValue(f, g, outcome), DEC);
+  return v < 0n ? 0n : v;
+}
+
+const proRata = (v: bigint, s: bigint, t: bigint) => (v / t) * s + ((v % t) * s) / t;
+
+function expectedLp(d: sdk.LpDeposit, m: sdk.Market) {
+  const minted = sdk.evalCurve({ mu: d.mu, sigma: d.sigma, k: d.k }, m.outcome);
+  let pool = m.backing * 10n ** BigInt(12 - DEC) - sdk.evalCurve(m, m.outcome);
+  if (pool < 0n) pool = 0n;
+  const value = sdk.floorToDecimals(minted + proRata(pool, d.shares, m.totalShares), DEC);
+  return value + proRata(m.feePool, d.shares, m.totalShares);
+}
+
+test("full lifecycle: trade, guard, observe, settle, claim, conserve", { skip }, async () => {
+  const h = await Harness.start();
+  const { creator, creatorUsdc, market, args } = await setup(h, 1n);
+  let m = await readMarket(h, market);
+  assert.equal(m.k, sdk.kForBacking(args.backing * 10n ** 6n, args.sigmaFloor));
+  assert.equal(sdk.labelText(m.label), "LAUNCH");
+
+  // a second LP joins
+  const lp = await trader(h, 5_000n * ONE);
+  const { instruction: addIx, deposit: lpDeposit } = await sdk.ix.addLiquidity({
+    market,
+    collateralMint: h.usdc,
+    provider: lp.s,
+    providerCollateral: lp.usdc,
+    depositIndex: m.depositCount,
+    amount: 5_000n * ONE,
+  });
+  await h.send(lp.s, [addIx], "add_liquidity");
+  m = await readMarket(h, market);
+  assert.equal(m.backing, 15_000n * ONE);
+  assert.ok(sdk.sigmaMin(m.k, m.backing * 10n ** 6n) <= m.sigmaFloor);
+
+  // alice thinks it lands around $500M and is fairly sure, bob is bearish
+  const alice = await trader(h);
+  const bob = await trader(h);
+  const a = await doTrade(h, market, alice, sdk.curveFromBelief({ lowUsd: 350e6, highUsd: 750e6 }));
+  const b = await doTrade(h, market, bob, sdk.curveFromBelief({ lowUsd: 40e6, highUsd: 250e6, confidence: 0.6 }));
+
+  // the program re-checks every claimed minimum
+  m = await readMarket(h, market);
+  const target = sdk.curveFromBelief({ lowUsd: 300e6, highUsd: 600e6 });
+  const q = sdk.quoteTrade(m, target);
+  const carol = await trader(h);
+  const tryTrade = async (over: Partial<sdk.TradeArgs>) =>
+    h.fails(carol.s, [
+      (
+        await sdk.ix.trade({
+          market,
+          collateralMint: h.usdc,
+          trader: carol.s,
+          traderCollateral: carol.usdc,
+          tradeIndex: m.tradeCount,
+          args: { ...target, xHat: q.xHat, maxCollateral: q.collateral, ...over },
+        })
+      ).instruction,
+    ]);
+  // the minimum sits on the far side of the current mean from the target
+  const away = target.mu > m.mu ? -1n : 1n;
+  assert.equal(await tryTrade({ xHat: q.xHat + away * sdk.fromNumber(0.05) }), "NotMinimum");
+  assert.equal(await tryTrade({ xHat: m.mu - away * sdk.SCALE }), "WrongSide");
+  assert.equal(await tryTrade({ xHat: m.mu + away * 30n * sdk.SCALE }), "NotMinimum");
+  assert.equal(await tryTrade({ maxCollateral: q.collateral - 1n }), "CollateralAboveLimit");
+  assert.equal(await tryTrade({ sigma: sdk.fromNumber(0.01) }), "BadCurve");
+
+  // carol changes her mind and undoes exactly
+  const before = h.balance(carol.usdc);
+  const c = await doTrade(h, market, carol, target);
+  const undo = await sdk.ix.undoTrade({
+    market,
+    collateralMint: h.usdc,
+    trader: carol.s,
+    traderCollateral: carol.usdc,
+    position: c.position,
+  });
+  await h.send(carol.s, [undo]);
+  assert.equal(before - h.balance(carol.usdc), c.q.fee, "only the fee is kept");
+  m = await readMarket(h, market);
+  assert.equal(m.mu, b.q.to.mu);
+  assert.equal(m.tradeCount, 2n);
+
+  // alice can't undo once bob has traded on top of her
+  const aliceUndo = await sdk.ix.undoTrade({
+    market,
+    collateralMint: h.usdc,
+    trader: alice.s,
+    traderCollateral: alice.usdc,
+    position: a.position,
+  });
+  assert.equal(await h.fails(alice.s, [aliceUndo]), "CannotUndo");
+
+  // the launch pool: 1,000,000 USDC against 2,000,000 tokens, 1B supply => $500M FDV
+  const base = (await generateKeyPairSigner()).address;
+  h.setMint(base, 6, 1_000_000_000n * ONE);
+  const poolAuthority = (await generateKeyPairSigner()).address;
+  const baseVault = await h.tokenAccount(base, poolAuthority, 2_000_000n * ONE);
+  const quoteVault = await h.tokenAccount(h.usdc, poolAuthority, 1_000_000n * ONE);
+
+  h.warpTo(args.tradingEnd + 1n);
+  assert.equal(await tryTrade({}), "TradingClosed");
+  await h.send(creator, [sdk.ix.setSource({ creator, market, baseMint: base, baseVault, quoteVault })]);
+  const obs = sdk.ix.observe({ market, baseMint: base, baseVault, quoteVault });
+  assert.equal(await h.fails(creator, [obs]), "OutsideWindow");
+
+  const start = args.settleTime - args.window;
+  for (let i = 0n; i < 5n; i++) {
+    h.warpTo(start + i * 60n);
+    // someone pumps the pool 100x for one sample; the median ignores it
+    const quote = i === 2n ? 100_000_000n * ONE : 1_000_000n * ONE;
+    await h.tokenAccount(h.usdc, poolAuthority, quote, quoteVault);
+    await h.send(creator, [obs], "observe");
+  }
+  h.warpTo(start + 4n * 60n + 10n);
+  assert.equal(await h.fails(creator, [obs]), "TooSoon");
+
+  assert.equal(await h.fails(creator, [sdk.ix.settle(market)]), "TooEarly");
+  h.warpTo(args.settleTime + 1n);
+  await h.send(creator, [sdk.ix.settle(market)], "settle");
+  m = await readMarket(h, market);
+  assert.equal(m.status, sdk.MarketStatus.Settled);
+  assert.ok(Math.abs(sdk.xToFdv(m.outcome) - 500e6) / 500e6 < 1e-9, `outcome ${sdk.xToFdv(m.outcome)}`);
+
+  // every claim pays exactly what the math says
+  const vault = await sdk.vaultPda(market);
+  const vaultBefore = h.balance(vault);
+  let paid = 0n;
+  for (const [who, pos] of [
+    [alice, a.position],
+    [bob, b.position],
+  ] as const) {
+    const p = sdk.decodePosition(h.data(pos)!);
+    const want = expectedPosition(p, m.outcome);
+    const bal = h.balance(who.usdc);
+    await h.send(who.s, [await sdk.ix.claimPosition({ market, collateralMint: h.usdc, owner: who.s, ownerCollateral: who.usdc, position: pos })], "claim_position");
+    assert.equal(h.balance(who.usdc) - bal, want);
+    assert.equal(h.data(pos), null, "position closed");
+    paid += want;
+  }
+  // alice called it, bob didn't
+  assert.ok(h.balance(alice.usdc) > 10_000n * ONE);
+  assert.ok(h.balance(bob.usdc) < 10_000n * ONE);
+
+  for (const [who, usdc, dep] of [
+    [creator, creatorUsdc, await sdk.depositPda(market, 0n)],
+    [lp.s, lp.usdc, lpDeposit],
+  ] as const) {
+    const d = sdk.decodeDeposit(h.data(dep)!);
+    const want = expectedLp(d, m);
+    const bal = h.balance(usdc);
+    await h.send(who, [await sdk.ix.claimLp({ market, collateralMint: h.usdc, owner: who, ownerCollateral: usdc, deposit: dep })], "claim_lp");
+    assert.equal(h.balance(usdc) - bal, want);
+    paid += want;
+  }
+
+  // conservation: everything in the vault went out, minus rounding dust
+  const dust = h.balance(vault);
+  assert.equal(vaultBefore - paid, dust);
+  assert.ok(dust <= 4n, `dust ${dust}`);
+  console.log("compute units", h.computeUsed);
+});
+
+test("a launch that never happens is voided and refunded", { skip }, async () => {
+  const h = await Harness.start();
+  const { creator, creatorUsdc, market, args } = await setup(h, 2n, 2_000n * ONE);
+  const alice = await trader(h);
+  const a = await doTrade(h, market, alice, sdk.curveFromBelief({ lowUsd: 100e6, highUsd: 300e6 }));
+
+  h.warpTo(args.settleTime + 1n);
+  assert.equal(await h.fails(creator, [sdk.ix.settle(market)]), "NotEnoughSamples");
+  assert.equal(await h.fails(creator, [sdk.ix.voidMarket(market)]), "TooEarly");
+  h.warpTo(args.settleTime + args.grace + 1n);
+  await h.send(creator, [sdk.ix.voidMarket(market)]);
+  assert.equal((await readMarket(h, market)).status, sdk.MarketStatus.Void);
+
+  await h.send(alice.s, [await sdk.ix.claimPosition({ market, collateralMint: h.usdc, owner: alice.s, ownerCollateral: alice.usdc, position: a.position })]);
+  assert.equal(h.balance(alice.usdc), 10_000n * ONE, "collateral and fee refunded");
+
+  const bal = h.balance(creatorUsdc);
+  const dep = await sdk.depositPda(market, 0n);
+  await h.send(creator, [await sdk.ix.claimLp({ market, collateralMint: h.usdc, owner: creator, ownerCollateral: creatorUsdc, deposit: dep })]);
+  assert.equal(h.balance(creatorUsdc) - bal, 2_000n * ONE);
+  assert.equal(h.balance(await sdk.vaultPda(market)), 0n);
+});
+
+test("claims wait for resolution and only the owner can claim", { skip }, async () => {
+  const h = await Harness.start();
+  const { market } = await setup(h, 3n);
+  const alice = await trader(h);
+  const a = await doTrade(h, market, alice, sdk.curveFromBelief({ lowUsd: 100e6, highUsd: 300e6 }));
+  const claim = async (who: { s: KeyPairSigner; usdc: Address }) =>
+    sdk.ix.claimPosition({ market, collateralMint: h.usdc, owner: who.s, ownerCollateral: who.usdc, position: a.position });
+  assert.equal(await h.fails(alice.s, [await claim(alice)]), "NotResolved");
+  const mallory = await trader(h, 0n);
+  assert.match(await h.fails(mallory.s, [await claim(mallory)]), /ConstraintHasOne|has.?one/i);
+});
