@@ -70,7 +70,7 @@ x = ln(quote_balance * supply / (base_balance * 10^quote_decimals))
 
 Observations must be at least `spacing` seconds apart. `settle` takes the median of the samples, so moving the outcome means holding a distorted pool for more than half of the window rather than for one transaction. If the token never launches or too few samples were taken, anyone can void the market after a grace period and everyone is refunded.
 
-Constant-product pools (where spot price is the reserve ratio) are supported. Concentrated liquidity pools are not, and the median-of-reserves source is a deliberate trade-off between simplicity and manipulation cost that is called out in the roadmap.
+The quote side of the pool must be the market's collateral token (USDC), so the valuation comes out in dollars without a second oracle. Constant-product pools (where spot price is the reserve ratio) are supported. Concentrated liquidity pools are not, and the median-of-reserves source is a deliberate trade-off between simplicity and manipulation cost that is called out in the roadmap.
 
 ## Fixed-point math
 
