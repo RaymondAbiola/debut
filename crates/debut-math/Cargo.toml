@@ -1,0 +1,10 @@
+[package]
+name = "debut-math"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Fixed-point math for Debut distribution markets"
+
+[dependencies]
+
+[dev-dependencies]
