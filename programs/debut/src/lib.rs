@@ -28,4 +28,12 @@ pub mod debut {
     pub fn add_liquidity(ctx: Context<AddLiquidity>, amount: u64) -> Result<()> {
         instructions::add_liquidity::handler(ctx, amount)
     }
+
+    pub fn set_source(ctx: Context<SetSource>) -> Result<()> {
+        instructions::source::set_source(ctx)
+    }
+
+    pub fn observe(ctx: Context<Observe>) -> Result<()> {
+        instructions::source::observe(ctx)
+    }
 }

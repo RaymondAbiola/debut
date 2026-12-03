@@ -27,6 +27,16 @@ pub enum DebutError {
     ZeroAmount,
     #[msg("only the latest untouched trade can be undone")]
     CannotUndo,
+    #[msg("price source accounts do not match")]
+    BadSource,
+    #[msg("price source can no longer be set")]
+    SourceLocked,
+    #[msg("pool has no reserves")]
+    EmptyPool,
+    #[msg("outside the observation window")]
+    OutsideWindow,
+    #[msg("observations are too close together")]
+    TooSoon,
 }
 
 impl From<MathError> for DebutError {
