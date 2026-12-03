@@ -24,4 +24,8 @@ pub mod debut {
     pub fn undo_trade(ctx: Context<UndoTrade>) -> Result<()> {
         instructions::undo_trade::handler(ctx)
     }
+
+    pub fn add_liquidity(ctx: Context<AddLiquidity>, amount: u64) -> Result<()> {
+        instructions::add_liquidity::handler(ctx, amount)
+    }
 }
