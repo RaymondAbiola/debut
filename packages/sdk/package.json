@@ -1,0 +1,17 @@
+{
+  "name": "@debut/sdk",
+  "version": "0.1.0",
+  "description": "TypeScript SDK for Debut distribution markets",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./math": "./src/math.ts"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.ts"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}
