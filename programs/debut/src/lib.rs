@@ -16,4 +16,12 @@ pub mod debut {
     pub fn create_market(ctx: Context<CreateMarket>, args: CreateMarketArgs) -> Result<()> {
         instructions::create_market::handler(ctx, args)
     }
+
+    pub fn trade(ctx: Context<Trade>, args: TradeArgs) -> Result<()> {
+        instructions::trade::handler(ctx, args)
+    }
+
+    pub fn undo_trade(ctx: Context<UndoTrade>) -> Result<()> {
+        instructions::undo_trade::handler(ctx)
+    }
 }
