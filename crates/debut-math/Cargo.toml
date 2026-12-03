@@ -5,6 +5,10 @@ edition = "2021"
 license = "MIT"
 description = "Fixed-point math for Debut distribution markets"
 
+[features]
+solver = []
+
 [dependencies]
 
 [dev-dependencies]
+debut-math = { path = ".", features = ["solver"] }
