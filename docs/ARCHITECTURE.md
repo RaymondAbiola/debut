@@ -62,15 +62,32 @@ Positions are held to resolution. A trader whose trade is still the latest one o
 
 ## Settlement
 
-Launch tokens have no oracle feed on day one, so Debut reads the launch pool directly. Before trading closes the creator registers the pool's base and quote token accounts; after that the source can't change. During the settlement window (for example the hour before launch + 24h) anyone can call `observe`, which reads the two vault balances and the token's total supply and records
+Launch tokens have no oracle feed on day one, so Debut reads the launch pool directly, and it reads the pool's own time-weighted price rather than its reserves.
+
+**Source.** Before observation starts the creator registers the token's Raydium CPMM pool. The program checks that the account is owned by Raydium CPMM (mainnet or devnet), that one side is the token and that the other side is either the market's USDC or wrapped SOL. After that the source can't change.
+
+**Why not the reserves.** A spot reading of the reserves can be bought: bundle a swap, the reading and a swap back into one block, and the reading is whatever the attacker wants for the price of two swap fees. With $1M in the pool and a 0.25% fee, doubling the recorded price costs about $2k per reading.
+
+**What Debut reads instead.** On every swap Raydium CPMM adds the pre-swap price times the seconds since its last update to a running total (`ObservationState`), and records when it last did so. Debut extends that total to the present with the current spot price:
 
 ```
-x = ln(quote_balance * supply / (base_balance * 10^quote_decimals))
+total(now) = cumulative + spot * (now - last_update)
 ```
 
-Observations must be at least `spacing` seconds apart. `settle` takes the median of the samples, so moving the outcome means holding a distorted pool for more than half of the window rather than for one transaction. If the token never launches or too few samples were taken, anyone can void the market after a grace period and everyone is refunded.
+Any swap in the current second first sets `last_update = now`, so the spot term weighs zero exactly when the spot price could have been pushed in the same block. Nothing done inside one block moves the total. (Raydium folds updates within 15 seconds into the latest entry without moving its timestamp, so the account-level `last_update_timestamp` is the time the latest cumulative is valid at, not the entry's own timestamp.)
 
-The quote side of the pool must be the market's collateral token (USDC), so the valuation comes out in dollars without a second oracle. Constant-product pools (where spot price is the reserve ratio) are supported. Concentrated liquidity pools are not, and the median-of-reserves source is a deliberate trade-off between simplicity and manipulation cost that is called out in the roadmap.
+**Samples.** During the settlement window (for example the hour before launch + 24h) anyone can call `observe`. The first call only sets a checkpoint. Each later call, at least `spacing` seconds after the previous one, records the time-weighted average price since the last checkpoint:
+
+```
+price = (total(now) - total(checkpoint)) / (now - checkpoint)          quote per base, Q32
+x     = ln(price) - 32 ln 2 + ln(supply) - quote_decimals * ln 10      ln(FDV in quote units)
+```
+
+For a SOL-quoted pool, `x` adds `ln(SOL/USD)` from Pyth's SOL/USD price update account, which must be fully verified, at most 120 seconds old and have a confidence band under 2% of the price.
+
+`settle` takes the median of the samples. To move the outcome an attacker has to hold a distorted price, against arbitrage, for most of most segments, not for one transaction. The end-to-end tests stage exactly this: a sandwich around a reading leaves that sample at the honest value, and a manipulation held for half a segment shows up only in that segment and not in the median.
+
+If the token never launches or too few samples were taken, anyone can void the market after a grace period and everyone is refunded.
 
 ## Fixed-point math
 
@@ -88,6 +105,6 @@ All on-chain math is in `i128` with 12 decimal places. `exp` uses range reductio
 ## Roadmap
 
 - General early exit (sell a position back against the curve)
-- Concentrated-liquidity price sources and a bonded keeper set
+- More launch venues: Raydium concentrated pools, Meteora DLMM and DAMM v2, PumpSwap
 - Lognormal and mixture families for launches with two plausible outcomes
 - Hedging the pool's exposure on perps once a token lists

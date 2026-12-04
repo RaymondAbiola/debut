@@ -113,15 +113,34 @@ export async function addLiquidity(p: MarketRef & { provider: TransactionSigner;
   return { instruction, deposit };
 }
 
-export function setSource(p: { creator: TransactionSigner; market: Address; baseMint: Address; baseVault: Address; quoteVault: Address }) {
-  return ix(
-    [signer(p.creator, false), w(p.market), r(p.baseMint), r(p.baseVault), r(p.quoteVault)],
-    IX.setSource,
-  );
+/** Registers the token's Raydium CPMM pool (quoted in USDC or SOL) as the settlement source. */
+export function setSource(p: { creator: TransactionSigner; market: Address; poolState: Address; baseMint: Address }) {
+  return ix([signer(p.creator, false), w(p.market), r(p.poolState), r(p.baseMint)], IX.setSource);
 }
 
-export function observe(p: { market: Address; baseMint: Address; baseVault: Address; quoteVault: Address }) {
-  return ix([w(p.market), r(p.baseMint), r(p.baseVault), r(p.quoteVault)], IX.observe);
+/** `solUsd` is the Pyth SOL/USD price update account, needed only for SOL-quoted pools. */
+export function observe(p: {
+  market: Address;
+  poolState: Address;
+  observationState: Address;
+  token0Vault: Address;
+  token1Vault: Address;
+  baseMint: Address;
+  solUsd?: Address;
+}) {
+  return ix(
+    [
+      w(p.market),
+      r(p.poolState),
+      r(p.observationState),
+      r(p.token0Vault),
+      r(p.token1Vault),
+      r(p.baseMint),
+      // anchor reads its own program id as "no account" for optional slots
+      r(p.solUsd ?? DEBUT_PROGRAM_ID),
+    ],
+    IX.observe,
+  );
 }
 
 export function settle(market: Address) {

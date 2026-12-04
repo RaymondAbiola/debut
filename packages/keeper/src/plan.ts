@@ -25,7 +25,8 @@ export function nextAction(m: Market, now: bigint, maxSamples = 64): Action {
   }
   if (now < windowStart) return { kind: "wait", until: windowStart, reason: "observation window not open" };
   if (m.sampleCount >= maxSamples) return { kind: "wait", until: m.settleTime + 1n, reason: "sample buffer full" };
-  const next = m.sampleCount === 0 ? windowStart : m.lastObserved + m.spacing;
+  // the first observation in the window only sets a checkpoint
+  const next = m.lastObserved === 0n ? windowStart : m.lastObserved + m.spacing;
   if (now >= next) return { kind: "observe" };
   return { kind: "wait", until: next, reason: "spacing between samples" };
 }

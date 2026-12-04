@@ -23,10 +23,14 @@ export function connect(rpcUrl: string, wsUrl = process.env.WS_URL ?? defaultWs(
   const rpcSubscriptions = createSolanaRpcSubscriptions(wsUrl);
   const sendAndConfirm = sendAndConfirmTransactionFactory({ rpc, rpcSubscriptions });
 
-  async function fetchMarket(address: Address) {
+  async function fetchData(address: Address) {
     const { value } = await rpc.getAccountInfo(address, { encoding: "base64" }).send();
-    if (!value) throw new Error(`market ${address} not found`);
-    return decodeMarket(new Uint8Array(getBase64Encoder().encode(value.data[0])));
+    if (!value) throw new Error(`account ${address} not found`);
+    return new Uint8Array(getBase64Encoder().encode(value.data[0]));
+  }
+
+  async function fetchMarket(address: Address) {
+    return decodeMarket(await fetchData(address));
   }
 
   async function chainTime(): Promise<bigint> {
@@ -48,7 +52,7 @@ export function connect(rpcUrl: string, wsUrl = process.env.WS_URL ?? defaultWs(
     return getSignatureFromTransaction(tx);
   }
 
-  return { rpc, fetchMarket, chainTime, send };
+  return { rpc, fetchData, fetchMarket, chainTime, send };
 }
 
 // a local validator serves websockets one port above rpc

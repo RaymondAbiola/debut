@@ -165,6 +165,15 @@ pub fn ln_u64(n: u64) -> MathResult<i128> {
     Ok(round_div(ln18(n as i128 * S18)?, UP))
 }
 
+/// Natural log of a wide integer, such as a Q32 price.
+pub fn ln_u128(n: u128) -> MathResult<i128> {
+    if n <= u64::MAX as u128 {
+        return ln_u64(n as u64);
+    }
+    let shift = 64 - n.leading_zeros();
+    Ok(ln_u64((n >> shift) as u64)? + shift as i128 * LN2)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -229,6 +238,22 @@ mod tests {
             assert!((got - want).abs() < 1e-11, "ln({n}) = {got}, want {want}");
         }
         assert_eq!(ln_u64(10).unwrap(), LN10);
+    }
+
+    #[test]
+    fn ln_of_wide_integers() {
+        for &n in &[
+            3u128,
+            u64::MAX as u128 + 1,
+            1u128 << 90,
+            123_456_789u128 << 70,
+            u128::MAX,
+        ] {
+            let got = to_f(ln_u128(n).unwrap());
+            let want = (n as f64).ln();
+            assert!((got - want).abs() < 1e-10, "ln({n}) = {got}, want {want}");
+        }
+        assert!(ln_u128(0).is_err());
     }
 
     #[test]

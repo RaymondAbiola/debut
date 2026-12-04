@@ -17,6 +17,7 @@ import {
   getStructEncoder,
   getU16Decoder,
   getU16Encoder,
+  getU128Decoder,
   getU64Decoder,
   getU64Encoder,
   getU8Decoder,
@@ -139,6 +140,7 @@ export const tradeArgsEncoder = getStructEncoder([
 ]);
 
 export const MarketStatus = { Open: 0, Settled: 1, Void: 2 } as const;
+export const QuoteKind = { Usd: 0, Sol: 1 } as const;
 
 const marketDecoder = getStructDecoder([
   ["discriminator", fixDecoderSize(getBytesDecoder(), 8)],
@@ -169,8 +171,12 @@ const marketDecoder = getStructDecoder([
   ["minSamples", getU16Decoder()],
   ["sourceSet", getBooleanDecoder()],
   ["baseMint", getAddressDecoder()],
-  ["baseVault", getAddressDecoder()],
-  ["quoteVault", getAddressDecoder()],
+  ["pool", getAddressDecoder()],
+  ["observation", getAddressDecoder()],
+  ["baseIsToken0", getBooleanDecoder()],
+  ["quote", getU8Decoder()],
+  ["quoteDecimals", getU8Decoder()],
+  ["checkpointTotal", getU128Decoder()],
   ["lastObserved", getI64Decoder()],
   ["sampleCount", getU16Decoder()],
   ["samples", getArrayDecoder(getI128Decoder(), { size: MAX_SAMPLES })],

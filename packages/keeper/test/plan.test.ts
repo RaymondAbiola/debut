@@ -32,6 +32,12 @@ test("settles with enough samples, voids after grace without them", () => {
   assert.equal(nextAction(m({ sourceSet: false }), 13_601n).kind, "void");
 });
 
+test("the first observation is a checkpoint, then samples follow the spacing", () => {
+  const checkpointed = m({ lastObserved: start, sampleCount: 0 });
+  assert.equal(nextAction(checkpointed, start + 59n).kind, "wait");
+  assert.equal(nextAction(checkpointed, start + 60n).kind, "observe");
+});
+
 test("stops on resolved markets", () => {
   assert.equal(nextAction(m({ status: 1 }), 0n).kind, "done");
   assert.equal(nextAction(m({ status: 2 }), 0n).kind, "done");

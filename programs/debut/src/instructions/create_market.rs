@@ -86,7 +86,8 @@ pub fn handler(ctx: Context<CreateMarket>, args: CreateMarketArgs) -> Result<()>
         DebutError::BadSchedule
     );
     require!(
-        args.window / args.spacing + 1 >= args.min_samples as i64,
+        // the first observation only sets a checkpoint
+        args.window / args.spacing >= args.min_samples as i64,
         DebutError::BadSchedule
     );
     require!(

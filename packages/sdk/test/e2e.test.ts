@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { generateKeyPairSigner, type Address, type KeyPairSigner } from "@solana/kit";
 import * as sdk from "../src/index.ts";
 import { Harness, haveProgram } from "./harness.ts";
+import { FakePool, writeSolUsd } from "./fake-raydium.ts";
 
 const ONE = 1_000_000n;
 const DEC = 6;
@@ -164,29 +165,45 @@ test("full lifecycle: trade, guard, observe, settle, claim, conserve", { skip },
   });
   assert.equal(await h.fails(alice.s, [aliceUndo]), "CannotUndo");
 
-  // the launch pool: 1,000,000 USDC against 2,000,000 tokens, 1B supply => $500M FDV
+  // the launch pool on raydium: 2,000,000 tokens against 1,000,000 USDC, 1B supply => $500M FDV
   const base = (await generateKeyPairSigner()).address;
   h.setMint(base, 6, 1_000_000_000n * ONE);
-  const poolAuthority = (await generateKeyPairSigner()).address;
-  const baseVault = await h.tokenAccount(base, poolAuthority, 2_000_000n * ONE);
-  const quoteVault = await h.tokenAccount(h.usdc, poolAuthority, 1_000_000n * ONE);
+  const pool = await FakePool.create(h, base, h.usdc, 2_000_000n * ONE, 1_000_000n * ONE);
 
   h.warpTo(args.tradingEnd + 1n);
   assert.equal(await tryTrade({}), "TradingClosed");
-  await h.send(creator, [sdk.ix.setSource({ creator, market, baseMint: base, baseVault, quoteVault })]);
-  const obs = sdk.ix.observe({ market, baseMint: base, baseVault, quoteVault });
+  await h.send(creator, [sdk.ix.setSource({ creator, market, poolState: pool.pool, baseMint: base })]);
+  m = await readMarket(h, market);
+  assert.equal(m.pool, pool.pool);
+  assert.equal(m.quote, sdk.QuoteKind.Usd);
+  const obs = sdk.ix.observe(sdk.observeAccounts(market, m, sdk.decodeRaydiumPool(h.data(pool.pool)!)));
   assert.equal(await h.fails(creator, [obs]), "OutsideWindow");
 
+  // the first observation only sets the checkpoint
   const start = args.settleTime - args.window;
-  for (let i = 0n; i < 5n; i++) {
+  h.warpTo(start);
+  await h.send(creator, [obs], "observe");
+  assert.equal((await readMarket(h, market)).sampleCount, 0);
+  const honest = () => pool.swapTo(2_000_000n * ONE, 1_000_000n * ONE);
+  const pumped = () => pool.swapTo(20_000n * ONE, 100_000_000n * ONE);
+
+  for (let i = 1n; i <= 5n; i++) {
+    h.warpTo(start + i * 60n - 30n);
+    honest();
+    if (i === 4n) pumped(); // held for half the segment: that sample moves, the median doesn't
     h.warpTo(start + i * 60n);
-    // someone pumps the pool 100x for one sample; the median ignores it
-    const quote = i === 2n ? 100_000_000n * ONE : 1_000_000n * ONE;
-    await h.tokenAccount(h.usdc, poolAuthority, quote, quoteVault);
+    // a sandwich around the reading: pump, observe, unpump, all in the same second
+    if (i === 2n) pumped();
     await h.send(creator, [obs], "observe");
+    if (i === 2n) honest();
   }
-  h.warpTo(start + 4n * 60n + 10n);
+  h.warpTo(start + 5n * 60n + 10n);
   assert.equal(await h.fails(creator, [obs]), "TooSoon");
+
+  m = await readMarket(h, market);
+  const fdvs = m.samples.map(sdk.xToFdv);
+  assert.ok(Math.abs(fdvs[1] - 500e6) / 500e6 < 1e-9, `sandwiched sample ${fdvs[1]}`);
+  assert.ok(fdvs[3] > 10 * 500e6, `held manipulation shows in its own segment: ${fdvs[3]}`);
 
   assert.equal(await h.fails(creator, [sdk.ix.settle(market)]), "TooEarly");
   h.warpTo(args.settleTime + 1n);
@@ -267,4 +284,64 @@ test("claims wait for resolution and only the owner can claim", { skip }, async 
   assert.equal(await h.fails(alice.s, [await claim(alice)]), "NotResolved");
   const mallory = await trader(h, 0n);
   assert.match(await h.fails(mallory.s, [await claim(mallory)]), /ConstraintHasOne|has.?one/i);
+});
+
+test("a SOL-quoted pool settles in dollars through Pyth SOL/USD", { skip }, async () => {
+  const h = await Harness.start();
+  const { creator, market, args } = await setup(h, 4n);
+  h.setMint(sdk.WSOL, 9, 0n);
+  const base = (await generateKeyPairSigner()).address;
+  h.setMint(base, 6, 1_000_000_000n * ONE);
+  const sol = writeSolUsd(h, h.now);
+  const solUsd = Number(sol.price) * 10 ** sol.exponent;
+  // wSOL is token0 here, so the program has to read the pool the other way round
+  const lamports = BigInt(Math.round(((2_000_000 * 0.5) / solUsd) * 1e9));
+  const pool = await FakePool.create(h, sdk.WSOL, base, lamports, 2_000_000n * ONE, [9, 6]);
+
+  await h.send(creator, [sdk.ix.setSource({ creator, market, poolState: pool.pool, baseMint: base })]);
+  let m = await readMarket(h, market);
+  assert.equal(m.quote, sdk.QuoteKind.Sol);
+  assert.equal(m.baseIsToken0, false);
+  const accounts = sdk.observeAccounts(market, m, sdk.decodeRaydiumPool(h.data(pool.pool)!));
+  const obs = sdk.ix.observe(accounts);
+
+  const start = args.settleTime - args.window;
+  h.warpTo(start);
+  writeSolUsd(h, h.now);
+  await h.send(creator, [obs]);
+  h.warpTo(start + 60n);
+  assert.equal(await h.fails(creator, [sdk.ix.observe({ ...accounts, solUsd: undefined })]), "BadOracle");
+  writeSolUsd(h, h.now - 200n);
+  assert.equal(await h.fails(creator, [obs]), "StaleOracle");
+  for (let i = 1n; i <= 5n; i++) {
+    h.warpTo(start + i * 60n);
+    writeSolUsd(h, h.now - 5n);
+    await h.send(creator, [obs]);
+  }
+  h.warpTo(args.settleTime + 1n);
+  await h.send(creator, [sdk.ix.settle(market)]);
+  m = await readMarket(h, market);
+  const fdv = sdk.xToFdv(m.outcome);
+  assert.ok(Math.abs(fdv - 500e6) / 500e6 < 1e-6, `fdv ${fdv}`);
+});
+
+test("only a Raydium CPMM pool holding the token against USDC or SOL is accepted", { skip }, async () => {
+  const h = await Harness.start();
+  const { creator, market } = await setup(h, 5n);
+  const base = (await generateKeyPairSigner()).address;
+  const other = (await generateKeyPairSigner()).address;
+  h.setMint(base, 6, 1_000n * ONE);
+  h.setMint(other, 6, 1_000n * ONE);
+  const wrongQuote = await FakePool.create(h, base, other, ONE, ONE);
+  const set = (poolState: Address) => sdk.ix.setSource({ creator, market, poolState, baseMint: base });
+  assert.equal(await h.fails(creator, [set(wrongQuote.pool)]), "BadSource");
+
+  const good = await FakePool.create(h, base, h.usdc, ONE, ONE);
+  // the same bytes under another owner are not a raydium pool
+  const fake = (await generateKeyPairSigner()).address;
+  h.write(fake, h.data(good.pool)!, sdk.POOL_STATE_SIZE, sdk.TOKEN_PROGRAM_ID);
+  assert.equal(await h.fails(creator, [set(fake)]), "BadPool");
+
+  await h.send(creator, [set(good.pool)]);
+  assert.equal(await h.fails(creator, [set(good.pool)]), "SourceLocked");
 });

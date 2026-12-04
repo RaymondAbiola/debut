@@ -1,8 +1,8 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token_interface::{Mint, TokenAccount};
-use debut_math::{ln_u64, LN10};
 
 use crate::errors::DebutError;
+use crate::oracle::*;
 use crate::state::*;
 
 #[derive(Accounts)]
@@ -15,36 +15,54 @@ pub struct SetSource<'info> {
         has_one = creator
     )]
     pub market: Box<Account<'info, Market>>,
+    /// CHECK: owner and layout are checked against Raydium CPMM below
+    pub pool_state: UncheckedAccount<'info>,
     pub base_mint: Box<InterfaceAccount<'info, Mint>>,
-    #[account(constraint = base_vault.mint == base_mint.key() @ DebutError::BadSource)]
-    pub base_vault: Box<InterfaceAccount<'info, TokenAccount>>,
-    #[account(constraint = quote_vault.mint == market.collateral_mint @ DebutError::BadSource)]
-    pub quote_vault: Box<InterfaceAccount<'info, TokenAccount>>,
 }
 
-/// Registers the launch pool's two reserve accounts. The pool usually only
-/// exists once the token is live, so this is allowed until observation starts,
-/// and it can never change afterwards.
+/// Registers the token's Raydium CPMM launch pool. The pool usually only exists
+/// once the token is live, so this is allowed until observation starts, and it
+/// can never change afterwards. The other side must be USDC or SOL.
 pub fn set_source(ctx: Context<SetSource>) -> Result<()> {
     let now = Clock::get()?.unix_timestamp;
-    let m = &mut ctx.accounts.market;
+    let m = &ctx.accounts.market;
     require!(m.status == MarketStatus::Open, DebutError::NotOpen);
     require!(!m.source_set, DebutError::SourceLocked);
     require!(now < m.settle_time - m.window, DebutError::SourceLocked);
-    require!(
-        ctx.accounts.base_vault.key() != ctx.accounts.quote_vault.key(),
-        DebutError::BadSource
-    );
+
+    let info = ctx.accounts.pool_state.to_account_info();
+    require!(is_raydium_cpmm(info.owner), DebutError::BadPool);
+    let pool = parse_pool(&info.try_borrow_data()?)?;
+    let base = ctx.accounts.base_mint.key();
+    let (base_is_token0, quote_mint, quote_decimals) = if pool.token_0_mint == base {
+        (true, pool.token_1_mint, pool.mint_1_decimals)
+    } else if pool.token_1_mint == base {
+        (false, pool.token_0_mint, pool.mint_0_decimals)
+    } else {
+        return err!(DebutError::BadSource);
+    };
+    let quote = if quote_mint == m.collateral_mint {
+        QuoteKind::Usd
+    } else if quote_mint == WSOL {
+        QuoteKind::Sol
+    } else {
+        return err!(DebutError::BadSource);
+    };
+
+    let m = &mut ctx.accounts.market;
     m.source_set = true;
-    m.base_mint = ctx.accounts.base_mint.key();
-    m.base_vault = ctx.accounts.base_vault.key();
-    m.quote_vault = ctx.accounts.quote_vault.key();
+    m.base_mint = base;
+    m.pool = ctx.accounts.pool_state.key();
+    m.observation = pool.observation;
+    m.base_is_token0 = base_is_token0;
+    m.quote = quote;
+    m.quote_decimals = quote_decimals;
 
     emit!(SourceSet {
         market: m.key(),
-        base_mint: m.base_mint,
-        base_vault: m.base_vault,
-        quote_vault: m.quote_vault,
+        base_mint: base,
+        pool: m.pool,
+        quote_sol: quote == QuoteKind::Sol,
     });
     Ok(())
 }
@@ -55,25 +73,24 @@ pub struct Observe<'info> {
         mut,
         seeds = [SEED_MARKET, market.creator.as_ref(), &market.id.to_le_bytes()],
         bump = market.bump,
-        has_one = base_mint @ DebutError::BadSource,
-        has_one = base_vault @ DebutError::BadSource,
-        has_one = quote_vault @ DebutError::BadSource
+        has_one = base_mint @ DebutError::BadSource
     )]
     pub market: Box<Account<'info, Market>>,
+    /// CHECK: must be the registered pool, re-parsed below
+    #[account(address = market.pool @ DebutError::BadSource)]
+    pub pool_state: UncheckedAccount<'info>,
+    /// CHECK: must be the pool's observation account, re-parsed below
+    #[account(address = market.observation @ DebutError::BadSource)]
+    pub observation_state: UncheckedAccount<'info>,
+    pub token_0_vault: Box<InterfaceAccount<'info, TokenAccount>>,
+    pub token_1_vault: Box<InterfaceAccount<'info, TokenAccount>>,
     pub base_mint: Box<InterfaceAccount<'info, Mint>>,
-    pub base_vault: Box<InterfaceAccount<'info, TokenAccount>>,
-    pub quote_vault: Box<InterfaceAccount<'info, TokenAccount>>,
+    /// CHECK: Pyth SOL/USD price update, only for SOL-quoted pools
+    pub sol_usd: Option<UncheckedAccount<'info>>,
 }
 
-/// ln(FDV) from the pool's reserves and the token's supply:
-/// price = (Q / 10^qd) / (B / 10^bd), FDV = price * S / 10^bd = Q * S / (B * 10^qd)
-pub fn ln_fdv(quote: u64, base: u64, supply: u64, quote_decimals: u8) -> Result<i128> {
-    require!(quote > 0 && base > 0 && supply > 0, DebutError::EmptyPool);
-    let l = |n: u64| ln_u64(n).map_err(|_| error!(DebutError::Math));
-    Ok(l(quote)? + l(supply)? - l(base)? - quote_decimals as i128 * LN10)
-}
-
-/// Anyone can record a sample during the settlement window.
+/// Anyone can checkpoint the pool during the settlement window. Each sample is
+/// the pool's time-weighted price since the previous checkpoint, as ln(FDV).
 pub fn observe(ctx: Context<Observe>) -> Result<()> {
     let now = Clock::get()?.unix_timestamp;
     let m = &ctx.accounts.market;
@@ -84,7 +101,7 @@ pub fn observe(ctx: Context<Observe>) -> Result<()> {
         DebutError::OutsideWindow
     );
     require!(
-        m.sample_count == 0 || now >= m.last_observed + m.spacing,
+        m.last_observed == 0 || now >= m.last_observed + m.spacing,
         DebutError::TooSoon
     );
     require!(
@@ -92,17 +109,60 @@ pub fn observe(ctx: Context<Observe>) -> Result<()> {
         DebutError::OutsideWindow
     );
 
-    let x = ln_fdv(
-        ctx.accounts.quote_vault.amount,
-        ctx.accounts.base_vault.amount,
-        ctx.accounts.base_mint.supply,
-        m.collateral_decimals,
+    let pool_info = ctx.accounts.pool_state.to_account_info();
+    let obs_info = ctx.accounts.observation_state.to_account_info();
+    require!(
+        is_raydium_cpmm(pool_info.owner) && obs_info.owner == pool_info.owner,
+        DebutError::BadPool
+    );
+    let pool = parse_pool(&pool_info.try_borrow_data()?)?;
+    let obs = parse_observation(&obs_info.try_borrow_data()?)?;
+    require!(obs.pool == m.pool, DebutError::BadPool);
+    require!(
+        ctx.accounts.token_0_vault.key() == pool.token_0_vault
+            && ctx.accounts.token_1_vault.key() == pool.token_1_vault,
+        DebutError::BadSource
+    );
+
+    let total = running_total(
+        &pool,
+        &obs,
+        ctx.accounts.token_0_vault.amount,
+        ctx.accounts.token_1_vault.amount,
+        m.base_is_token0,
+        now,
     )?;
+
+    if m.last_observed == 0 {
+        let m = &mut ctx.accounts.market;
+        m.checkpoint_total = total;
+        m.last_observed = now;
+        emit!(Checkpointed {
+            market: m.key(),
+            at: now
+        });
+        return Ok(());
+    }
+
+    let elapsed = (now - m.last_observed) as u128;
+    let avg = total.wrapping_sub(m.checkpoint_total) / elapsed;
+    let sol = match m.quote {
+        QuoteKind::Usd => None,
+        QuoteKind::Sol => {
+            let acc = ctx.accounts.sol_usd.as_ref().ok_or(DebutError::BadOracle)?;
+            let info = acc.to_account_info();
+            require!(*info.owner == PYTH_RECEIVER, DebutError::BadOracle);
+            let p = sol_usd(&info.try_borrow_data()?, now)?;
+            Some(p)
+        }
+    };
+    let x = ln_fdv(avg, ctx.accounts.base_mint.supply, m.quote_decimals, sol)?;
 
     let m = &mut ctx.accounts.market;
     let i = m.sample_count as usize;
     m.samples[i] = x;
     m.sample_count += 1;
+    m.checkpoint_total = total;
     m.last_observed = now;
 
     emit!(Observed {
@@ -117,8 +177,14 @@ pub fn observe(ctx: Context<Observe>) -> Result<()> {
 pub struct SourceSet {
     pub market: Pubkey,
     pub base_mint: Pubkey,
-    pub base_vault: Pubkey,
-    pub quote_vault: Pubkey,
+    pub pool: Pubkey,
+    pub quote_sol: bool,
+}
+
+#[event]
+pub struct Checkpointed {
+    pub market: Pubkey,
+    pub at: i64,
 }
 
 #[event]
@@ -126,24 +192,4 @@ pub struct Observed {
     pub market: Pubkey,
     pub x: i128,
     pub count: u16,
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn fdv_from_reserves() {
-        // 1,000,000 USDC against 2,000,000 tokens (6 dp each), 1B supply -> $0.50 * 1B = $500M
-        let x = ln_fdv(
-            1_000_000_000_000,
-            2_000_000_000_000,
-            1_000_000_000_000_000,
-            6,
-        )
-        .unwrap();
-        let fdv = (x as f64 / 1e12).exp();
-        assert!((fdv - 5e8).abs() / 5e8 < 1e-9, "{fdv}");
-        assert!(ln_fdv(0, 1, 1, 6).is_err());
-    }
 }

@@ -22,7 +22,7 @@ The market resolves to `x = ln(FDV)`. Its state is a Normal curve over `x` with 
 1. **Trade the curve.** Moving the market from curve `f` to curve `g` gives you the position `g - f`. At resolution you receive `g(x*) - f(x*)`, so you win where your curve is above the old one. Moving the centre is a directional bet; making the curve narrower or wider is a bet on how predictable the launch is.
 2. **Post your worst case.** Your collateral is the largest amount `g - f` can lose. There is no closed form, so the client finds the minimum and the program verifies it: the point must be on the correct side of the old mean, the slope must change sign strictly around it, and a bound on the slope is added so the check can only overcharge.
 3. **Liquidity scales the curve.** LPs keep the slice of the curve they mint, as in the paper, and share what the pool holds at resolution plus fees.
-4. **Settle from the launch pool.** Once the token is live, anyone records the pool's reserves and the token's supply during a window ending one day after launch. Settlement takes the median, so moving the outcome means distorting the pool for more than half the window. If the launch never happens, the market voids and everyone is refunded.
+4. **Settle from the launch pool's own clock.** Once the token is live on Raydium CPMM (against USDC, or against SOL priced through Pyth), anyone checkpoints the pool's time-weighted price during a window ending one day after launch, and settlement takes the median of those averages. Swaps inside a block can't move the running total, so sandwiching a reading does nothing; moving the outcome means holding a distorted price against arbitrage for most of the window. If the launch never happens, the market voids and everyone is refunded.
 
 The full design, including the math and the accounting proof, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -51,26 +51,25 @@ pnpm test                   # sdk parity tests and keeper tests
 pnpm test:e2e               # the real program in litesvm
 ```
 
-The end-to-end suite runs whole markets: liquidity, trades priced exactly as quoted, rejected collateral claims, undo, a manipulated sample that the median ignores, settlement, and claims that each pay exactly what the math predicts with no more than a few units of dust left in the vault. It also covers the void path and claim permissions.
+The end-to-end suite runs whole markets: liquidity, trades priced exactly as quoted, rejected collateral claims, undo, a sandwiched pool reading that stays honest, a held manipulation that the median ignores, settlement, and claims that each pay exactly what the math predicts with no more than a few units of dust left in the vault. It also covers SOL-quoted pools priced through real Pyth SOL/USD data, stale and missing prices, bogus pools, the void path and claim permissions.
 
 To watch a market from start to finish on a local validator:
 
 ```sh
-solana-test-validator --reset --bpf-program 2xHEH5W7Gct8cNFKZ9rnfNKSxsRK17r3ZvJe8M1HXFDh target/deploy/debut.so
-pnpm demo -- --follow
+pnpm demo
 ```
+
+`scripts/local-demo.sh` writes a Raydium CPMM pool for a mock launch in Raydium's real account layouts, starts `solana-test-validator` with it and the program, then creates a market, trades, registers the pool, observes, settles and claims:
 
 ```
 alice moves the curve to median $512M, posts 1902.05 USDC
 bob moves the curve to median $100M, posts 3449.52 USDC
-launch pool registered: <base vault> / <quote vault> (FDV $500M)
-settled at FDV $500.0M from 6 samples
+launch pool registered: raydium <pool> (FDV $500M)
+settled at FDV $500.0M from 5 samples
 alice paid 1902.05 USDC, got 3565.46 USDC
 bob paid 3449.52 USDC, got 47.12 USDC
 liquidity provider put in 10000.00 USDC, got 11739.00 USDC
 ```
-
-Point it at devnet with `RPC_URL=https://api.devnet.solana.com DEMO_KEYPAIR=<funded keypair file>`.
 
 ## Keeper
 
@@ -79,7 +78,7 @@ RPC_URL=<rpc> node packages/keeper/src/cli.ts status <market>
 RPC_URL=<rpc> KEEPER_KEYPAIR=<keypair file> node packages/keeper/src/cli.ts run <market>
 ```
 
-`status` shows the market's median and how much probability it puts in each valuation band. `run` observes on the market's spacing during the window, then settles, or voids if the launch never produced enough samples.
+`status` shows the market's median, how much probability it puts in each valuation band and its settlement pool. `run` checkpoints the pool on the market's spacing during the window, then settles, or voids if the launch never produced enough samples. For SOL-quoted pools it passes Pyth's sponsored SOL/USD account (`SOL_USD_ACCOUNT` overrides it).
 
 ## Deploy
 
@@ -104,7 +103,7 @@ const odds = sdk.impliedProbability(market, 300e6, 800e6);
 ## Limits
 
 - Positions are held to resolution. The latest trade can be undone exactly; general early exit is open.
-- Settlement reads constant-product pools quoted in the collateral token. Concentrated liquidity pools are not supported yet.
+- Settlement reads Raydium CPMM pools quoted in USDC or SOL. Other launch venues (Meteora DLMM and DAMM v2, PumpSwap, Raydium concentrated pools) are not supported yet.
 - The market creator registers the launch pool before observation starts, and it can't change after that.
 - Unaudited.
 

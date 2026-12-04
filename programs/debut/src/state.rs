@@ -15,6 +15,14 @@ pub enum MarketStatus {
     Void,
 }
 
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
+pub enum QuoteKind {
+    /// quoted in the market's collateral (USDC)
+    Usd,
+    /// quoted in wrapped SOL, converted with Pyth SOL/USD
+    Sol,
+}
+
 #[account]
 #[derive(InitSpace)]
 pub struct Market {
@@ -49,10 +57,17 @@ pub struct Market {
     pub grace: i64,
     pub min_samples: u16,
 
+    // settlement source: a Raydium CPMM launch pool
     pub source_set: bool,
     pub base_mint: Pubkey,
-    pub base_vault: Pubkey,
-    pub quote_vault: Pubkey,
+    pub pool: Pubkey,
+    pub observation: Pubkey,
+    pub base_is_token0: bool,
+    pub quote: QuoteKind,
+    pub quote_decimals: u8,
+    /// running price total at the last checkpoint (wrapping, Q32 per second)
+    pub checkpoint_total: u128,
+    /// time of the last checkpoint, 0 before the first
     pub last_observed: i64,
     pub sample_count: u16,
     pub samples: [i128; MAX_SAMPLES],

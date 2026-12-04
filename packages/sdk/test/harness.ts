@@ -9,7 +9,6 @@ import {
   pipe,
   setTransactionMessageFeePayerSigner,
   signTransactionMessageWithSigners,
-
   type Address,
   type Instruction,
   type KeyPairSigner,
@@ -76,13 +75,13 @@ export class Harness {
     return address;
   }
 
-  private write(address: Address, data: Uint8Array, size: number) {
+  write(address: Address, data: Uint8Array, size: number, owner: Address = TOKEN_PROGRAM_ID) {
     this.svm.setAccount({
       address,
       data,
       executable: false,
       lamports: lamports(this.svm.minimumBalanceForRentExemption(BigInt(size))),
-      programAddress: TOKEN_PROGRAM_ID,
+      programAddress: owner,
       space: BigInt(size),
     } as never);
   }

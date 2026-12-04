@@ -29,6 +29,12 @@ pub enum DebutError {
     CannotUndo,
     #[msg("price source accounts do not match")]
     BadSource,
+    #[msg("not a readable Raydium CPMM pool or observation")]
+    BadPool,
+    #[msg("SOL/USD price is missing, unverified or too uncertain")]
+    BadOracle,
+    #[msg("SOL/USD price is too old")]
+    StaleOracle,
     #[msg("price source can no longer be set")]
     SourceLocked,
     #[msg("pool has no reserves")]
