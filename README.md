@@ -35,13 +35,14 @@ The full design, including the math and the accounting proof, is in [docs/ARCHIT
 | `packages/sdk` | TypeScript SDK: a BigInt mirror of the math, PDAs, instruction builders, account decoders, exact quotes |
 | `packages/keeper` | CLI that records observations and settles or voids markets |
 | `packages/demo` | Runs a complete launch market against any cluster |
-| `scripts` | Build and deploy |
+| `idl` | Anchor IDL generated from the program, with TypeScript types |
+| `scripts` | Build, deploy, local demo and IDL generation |
 
 Program id: `2xHEH5W7Gct8cNFKZ9rnfNKSxsRK17r3ZvJe8M1HXFDh`
 
 ## Run it
 
-Requirements: Rust, the Agave CLI (4.4+, which ships `cargo-build-sbf`), platform tools v1.58, Node 22.18+ and pnpm.
+Requirements: Rust, the Agave CLI (4.4+, which ships `cargo-build-sbf`), platform tools v1.58, Node 22.18+ and pnpm. Regenerating the IDL (`scripts/idl.sh`) also needs anchor-cli 1.2.2.
 
 ```sh
 pnpm install
@@ -88,7 +89,11 @@ RPC_URL=<rpc> KEEPER_KEYPAIR=<keypair file> node packages/keeper/src/cli.ts run 
 DEPLOY_KEYPAIR=<keypair file> scripts/deploy.sh devnet
 ```
 
-The program id keypair lives at `target/deploy/debut-keypair.json` and is not committed.
+The program id keypair lives at `target/deploy/debut-keypair.json` and is not committed. The script also publishes `idl/debut.json` on chain so explorers can decode Debut transactions.
+
+## Interface
+
+`idl/debut.json` is the program's Anchor IDL: every instruction, account, event and error. The SDK's builders and decoders are written by hand for speed and size, and `packages/sdk/test/idl.test.ts` checks them against the IDL (discriminators, account order and flags, argument and field order, the error table), so the two can't drift apart. `sdk.debutError(codeOrLog)` turns a failed transaction into the program's error name and message.
 
 ## Using the SDK
 

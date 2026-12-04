@@ -8,4 +8,9 @@ cluster="${1:-devnet}"
 test -f target/deploy/debut-keypair.json || { echo "missing target/deploy/debut-keypair.json (the program id keypair)"; exit 1; }
 scripts/build-program.sh
 solana program deploy --url "$cluster" --keypair "$DEPLOY_KEYPAIR" --program-id target/deploy/debut-keypair.json target/deploy/debut.so
-echo "deployed $(solana-keygen pubkey target/deploy/debut-keypair.json) to $cluster"
+program=$(solana-keygen pubkey target/deploy/debut-keypair.json)
+echo "deployed $program to $cluster"
+
+# publish the idl so explorers can decode transactions; init works once, upgrade after that
+idl=(--filepath idl/debut.json --provider.cluster "$cluster" --provider.wallet "$DEPLOY_KEYPAIR")
+anchor idl init "${idl[@]}" "$program" || anchor idl upgrade "${idl[@]}" "$program"
