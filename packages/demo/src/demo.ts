@@ -86,26 +86,36 @@ async function main() {
   console.log(`market ${market}: "where will DEMO's FDV be?" opening median $400M`);
 
   const traders: { name: string; s: KeyPairSigner; usdc: Address; position?: Address; paid?: bigint }[] = [];
-  for (const [name, belief] of [
-    ["alice", { lowUsd: 350e6, highUsd: 750e6 }],
-    ["bob", { lowUsd: 40e6, highUsd: 250e6, confidence: 0.6 }],
-  ] as const) {
+  const beliefs: [string, Parameters<typeof sdk.curveFromBelief>[0], bigint | null][] = [
+    ["alice", { lowUsd: 350e6, highUsd: 750e6 }, null],
+    ["bob", { lowUsd: 40e6, highUsd: 250e6, confidence: 0.6 }, null],
+    // carol only wants to risk $50, so the sdk picks the best curve that costs that much
+    ["carol", { lowUsd: 500e6, highUsd: 900e6 }, 50n * ONE],
+  ];
+  for (const [name, belief, budget] of beliefs) {
     const s = await fund(p);
     const t = { name, s, usdc: await ata(p, minter, usdc, s.address, 5_000n * ONE) };
     const m = await chain.fetchMarket(market);
     const target = sdk.curveFromBelief(belief);
-    const q = sdk.quoteTrade(m, target);
+    const q = budget === null ? sdk.quoteTrade(m, target) : sdk.quoteForBudget(m, target, budget);
+    if (!q) throw new Error(`${name}: the market already agrees`);
     const { instruction, position } = await sdk.ix.trade({
       market,
       collateralMint: usdc,
       trader: s,
       traderCollateral: t.usdc,
       tradeIndex: m.tradeCount,
-      args: { ...target, xHat: q.xHat, maxCollateral: q.collateral },
+      args: { mu: q.to.mu, sigma: q.to.sigma, xHat: q.xHat, maxCollateral: q.collateral },
     });
     await chain.send(s, [instruction]);
     traders.push({ ...t, position, paid: q.total });
-    console.log(`${name} moves the curve to median $${(sdk.impliedMedianFdv(target) / 1e6).toFixed(0)}M, posts ${usd(q.total)}`);
+    const median = (sdk.impliedMedianFdv(q.to) / 1e6).toFixed(0);
+    const thinks = (sdk.impliedMedianFdv(target) / 1e6).toFixed(0);
+    console.log(
+      budget === null
+        ? `${name} moves the curve to median $${median}M, posts ${usd(q.total)}`
+        : `${name} thinks ~$${thinks}M but only risks $${Number(budget) / 1e6}: median moves to $${median}M, posts ${usd(q.total)}`,
+    );
   }
 
   // the launch pool on raydium: 2,000,000 tokens against 1,000,000 USDC, 1B supply => $500M FDV

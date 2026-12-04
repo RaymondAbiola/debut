@@ -56,6 +56,18 @@ lp_payout = lambda_i * f_entry_i(x*) + share_i * (b - f_final(x*)) + share_i * f
 
 Every dollar in the vault is accounted for: traders' positions telescope to `f_final - f_0 - (LP mints)`, so total payouts equal deposits plus collateral plus fees, minus rounding dust.
 
+## Sizing a trade
+
+A trade in the paper moves the market all the way to the trader's curve, so the market's depth decides the collateral, not the trader. Debut's SDK sizes it the other way round: you say what you believe and how much you will risk, and it finds the curve to trade to.
+
+If the outcome follows your belief `N(m, s)`, the expected value of holding a curve `g` has a closed form:
+
+```
+E[g(X)] = A_g * sigma_g / sqrt(sigma_g^2 + s^2) * exp(-(mu_g - m)^2 / (2 (sigma_g^2 + s^2)))
+```
+
+so the expected profit of a trade is `E[g] - E[f] - fee`. `quoteForBudget` searches curves between the market's and yours (moving the centre and the log-width independently), keeps those whose collateral plus fee fit the budget, and takes the one with the highest expected profit. The search ranks candidates with float estimates; the winner is re-quoted with the exact fixed-point math and shrunk until it fits, so the trader is never charged more than they said. With no fee and enough budget it lands exactly on the trader's own curve, which is the paper's optimal trade; with a fee it can stop just short when that earns more.
+
 ## Exits
 
 Positions are held to resolution. A trader whose trade is still the latest one on the market can undo it exactly, which moves the curve back and refunds the collateral (the fee stays with LPs). General early exit is open research and is listed in the roadmap.

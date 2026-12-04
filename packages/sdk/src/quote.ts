@@ -10,6 +10,7 @@ import {
   toNumber,
   type Curve,
 } from "./math.ts";
+import { expectedValue, maxLoss, type FloatCurve } from "./estimate.ts";
 
 /** x is ln(FDV in USD). */
 export const fdvToX = (usd: number): bigint => fromNumber(Math.log(usd));
@@ -43,6 +44,93 @@ export function quoteTrade(m: MarketCurve, target: { mu: bigint; sigma: bigint }
   const c = ceilToDecimals(collateral(from, to, xHat), m.collateralDecimals);
   const fee = (c * BigInt(m.feeBps) + 9_999n) / 10_000n;
   return { xHat, collateral: c, fee, total: c + fee, from, to };
+}
+
+const float = (c: Curve): FloatCurve => ({ mu: toNumber(c.mu), sigma: toNumber(c.sigma), k: toNumber(c.k) });
+
+/** Expected profit, after the fee, of a quoted trade if the launch follows the trader's belief. In token units. */
+export function expectedProfit(q: TradeQuote, belief: { mu: bigint; sigma: bigint }, decimals: number): number {
+  const b = { mu: toNumber(belief.mu), sigma: toNumber(belief.sigma) };
+  const gain = expectedValue(float(q.to), b) - expectedValue(float(q.from), b);
+  return gain * 10 ** decimals - Number(q.fee);
+}
+
+export interface BudgetQuote extends TradeQuote {
+  /** how far toward the belief the curve was moved: centre and width, 0 to 1 */
+  reach: { centre: number; width: number };
+  expectedProfit: number;
+}
+
+/**
+ * The trade with the highest expected profit under the trader's belief whose
+ * collateral plus fee fits in `budget` (token units). Candidates move the centre
+ * and the log-width part of the way from the market's curve to the belief; the
+ * search ranks them with float estimates and the answer is re-quoted exactly and
+ * shrunk until it fits. Returns null when the market already agrees with the belief.
+ */
+export function quoteForBudget(m: MarketCurve, belief: { mu: bigint; sigma: bigint }, budget: bigint): BudgetQuote | null {
+  const unit = 10 ** m.collateralDecimals;
+  const target = { mu: belief.mu, sigma: belief.sigma > m.sigmaFloor ? belief.sigma : m.sigmaFloor };
+  const f = float({ mu: m.mu, sigma: m.sigma, k: m.k });
+  const t = float({ ...target, k: m.k });
+  const b = { mu: toNumber(belief.mu), sigma: toNumber(belief.sigma) };
+  const evF = expectedValue(f, b);
+  const feeRate = m.feeBps / 10_000;
+  const cap = Number(budget) / unit;
+  const floor = toNumber(m.sigmaFloor);
+
+  const at = (c: number, w: number): FloatCurve => ({
+    mu: f.mu + c * (t.mu - f.mu),
+    sigma: Math.max(floor, Math.exp(Math.log(f.sigma) + w * (Math.log(t.sigma) - Math.log(f.sigma)))),
+    k: f.k,
+  });
+  const score = (c: number, w: number) => {
+    if (c === 0 && w === 0) return -Infinity;
+    const g = at(c, w);
+    const cost = maxLoss(f, g) * (1 + feeRate);
+    if (cost > cap) return -Infinity;
+    return expectedValue(g, b) - evF - cost * (feeRate / (1 + feeRate));
+  };
+
+  let best = { c: 0, w: 0, v: -Infinity };
+  for (let i = 0; i <= 20; i++)
+    for (let j = 0; j <= 20; j++) {
+      const v = score(i / 20, j / 20);
+      if (v > best.v) best = { c: i / 20, w: j / 20, v };
+    }
+  if (best.v === -Infinity) {
+    // the budget is below the coarsest step; walk in along the diagonal
+    for (let r = 0.04; r > 1e-6 && best.v === -Infinity; r /= 2) {
+      const v = score(r, r);
+      if (v > -Infinity) best = { c: r, w: r, v };
+    }
+  }
+  for (let step = 0.025; step > 0.001; step /= 2) {
+    for (const dc of [-step, 0, step])
+      for (const dw of [-step, 0, step]) {
+        const c = Math.min(1, Math.max(0, best.c + dc));
+        const w = Math.min(1, Math.max(0, best.w + dw));
+        const v = score(c, w);
+        if (v > best.v) best = { c, w, v };
+      }
+  }
+  if (!(best.v > 0)) return null;
+
+  let { c, w } = best;
+  for (let i = 0; i < 40; i++) {
+    const g = at(c, w);
+    try {
+      const q = quoteTrade(m, { mu: fromNumber(g.mu), sigma: fromNumber(g.sigma) });
+      if (q.total <= budget) {
+        return { ...q, reach: { centre: c, width: w }, expectedProfit: expectedProfit(q, belief, m.collateralDecimals) };
+      }
+    } catch {
+      // a candidate the exact check can't price; step back and try again
+    }
+    c *= 0.98;
+    w *= 0.98;
+  }
+  return null;
 }
 
 /** What a position pays at settlement if the launch lands at `fdvUsd`, in token units. */

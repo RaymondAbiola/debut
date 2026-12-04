@@ -64,11 +64,13 @@ pnpm demo
 ```
 alice moves the curve to median $512M, posts 1902.05 USDC
 bob moves the curve to median $100M, posts 3449.52 USDC
+carol thinks ~$671M but only risks $50: median moves to $104M, posts 48.05 USDC
 launch pool registered: raydium <pool> (FDV $500M)
 settled at FDV $500.0M from 5 samples
 alice paid 1902.05 USDC, got 3565.46 USDC
 bob paid 3449.52 USDC, got 47.12 USDC
-liquidity provider put in 10000.00 USDC, got 11739.00 USDC
+carol paid 48.05 USDC, got 87.02 USDC
+liquidity provider put in 10000.00 USDC, got 11700.02 USDC
 ```
 
 ## Keeper
@@ -94,11 +96,13 @@ The program id keypair lives at `target/deploy/debut-keypair.json` and is not co
 import * as sdk from "@debut/sdk";
 
 const market = sdk.decodeMarket(accountData);
-const target = sdk.curveFromBelief({ lowUsd: 300e6, highUsd: 800e6, confidence: 0.8 });
-const quote = sdk.quoteTrade(market, target);     // exact collateral and fee the program will charge
-const chart = sdk.payoffCurve(quote, 6, 50e6, 5e9); // profit or loss at each possible valuation
+const belief = sdk.curveFromBelief({ lowUsd: 300e6, highUsd: 800e6, confidence: 0.8 });
+const quote = sdk.quoteForBudget(market, belief, 50_000_000n); // best trade for $50, exact charge
+const chart = sdk.payoffCurve(quote, 6, 50e6, 5e9);             // profit or loss at each valuation
 const odds = sdk.impliedProbability(market, 300e6, 800e6);
 ```
+
+`quoteForBudget` picks the curve with the highest expected profit under your belief whose collateral plus fee fits the budget. `quoteTrade` moves the market all the way to a curve you choose.
 
 ## Limits
 

@@ -345,3 +345,25 @@ test("only a Raydium CPMM pool holding the token against USDC or SOL is accepted
   await h.send(creator, [set(good.pool)]);
   assert.equal(await h.fails(creator, [set(good.pool)]), "SourceLocked");
 });
+
+test("a trader who only wants to risk $50 pays at most $50", { skip }, async () => {
+  const h = await Harness.start();
+  const { market } = await setup(h, 6n);
+  const dave = await trader(h, 50n * ONE);
+  const m = await readMarket(h, market);
+  const belief = sdk.curveFromBelief({ lowUsd: 600e6, highUsd: 1.2e9 });
+  const q = sdk.quoteForBudget(m, belief, 50n * ONE);
+  assert.ok(q);
+  const { instruction } = await sdk.ix.trade({
+    market,
+    collateralMint: h.usdc,
+    trader: dave.s,
+    traderCollateral: dave.usdc,
+    tradeIndex: m.tradeCount,
+    args: { mu: q.to.mu, sigma: q.to.sigma, xHat: q.xHat, maxCollateral: q.collateral },
+  });
+  await h.send(dave.s, [instruction]);
+  const spent = 50n * ONE - h.balance(dave.usdc);
+  assert.equal(spent, q.total);
+  assert.ok(spent <= 50n * ONE && spent > 40n * ONE);
+});
