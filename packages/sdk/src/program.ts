@@ -24,10 +24,10 @@ import {
   type Address,
 } from "@solana/kit";
 
-export const DEBUT_PROGRAM_ID = address("2xHEH5W7Gct8cNFKZ9rnfNKSxsRK17r3ZvJe8M1HXFDh");
-export const TOKEN_PROGRAM_ID = address("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
-export const SYSTEM_PROGRAM_ID = address("11111111111111111111111111111111");
-export const ASSOCIATED_TOKEN_PROGRAM_ID = address("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
+export const DEBUT_PROGRAM_ID: Address = address("2xHEH5W7Gct8cNFKZ9rnfNKSxsRK17r3ZvJe8M1HXFDh");
+export const TOKEN_PROGRAM_ID: Address = address("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
+export const SYSTEM_PROGRAM_ID: Address = address("11111111111111111111111111111111");
+export const ASSOCIATED_TOKEN_PROGRAM_ID: Address = address("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
 export const MAX_SAMPLES = 64;
 
 // sha256("global:<ix>")[..8] and sha256("account:<Name>")[..8], as Anchor derives them

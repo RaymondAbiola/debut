@@ -28,26 +28,35 @@ function ix(accounts: Meta[], disc: readonly number[], args?: Uint8Array, progra
   return { programAddress, accounts, data };
 }
 
-export interface MarketRef {
+/** Every builder takes an optional `programId` for deployments under another id. */
+export interface ProgramRef {
+  programId?: Address;
+}
+
+export interface MarketRef extends ProgramRef {
   market: Address;
   collateralMint: Address;
   tokenProgram?: Address;
 }
 
-export async function createMarket(p: {
-  creator: TransactionSigner;
-  collateralMint: Address;
-  creatorCollateral: Address;
-  args: CreateMarketArgs;
-  tokenProgram?: Address;
-}) {
-  const market = await marketPda(p.creator.address, p.args.id);
+const pid = (p: ProgramRef) => p.programId ?? DEBUT_PROGRAM_ID;
+
+export async function createMarket(
+  p: ProgramRef & {
+    creator: TransactionSigner;
+    collateralMint: Address;
+    creatorCollateral: Address;
+    args: CreateMarketArgs;
+    tokenProgram?: Address;
+  },
+) {
+  const market = await marketPda(p.creator.address, p.args.id, pid(p));
   const instruction = ix(
     [
       signer(p.creator),
       w(market),
-      w(await vaultPda(market)),
-      w(await depositPda(market, 0n)),
+      w(await vaultPda(market, pid(p))),
+      w(await depositPda(market, 0n, pid(p))),
       r(p.collateralMint),
       w(p.creatorCollateral),
       r(p.tokenProgram ?? TOKEN_PROGRAM_ID),
@@ -55,18 +64,19 @@ export async function createMarket(p: {
     ],
     IX.createMarket,
     new Uint8Array(createMarketArgsEncoder.encode(p.args)),
+    pid(p),
   );
   return { instruction, market };
 }
 
 /** `tradeIndex` is the market's current trade count, which names the new position. */
 export async function trade(p: MarketRef & { trader: TransactionSigner; traderCollateral: Address; tradeIndex: bigint; args: TradeArgs }) {
-  const position = await positionPda(p.market, p.tradeIndex);
+  const position = await positionPda(p.market, p.tradeIndex, pid(p));
   const instruction = ix(
     [
       signer(p.trader),
       w(p.market),
-      w(await vaultPda(p.market)),
+      w(await vaultPda(p.market, pid(p))),
       w(position),
       r(p.collateralMint),
       w(p.traderCollateral),
@@ -75,6 +85,7 @@ export async function trade(p: MarketRef & { trader: TransactionSigner; traderCo
     ],
     IX.trade,
     new Uint8Array(tradeArgsEncoder.encode(p.args)),
+    pid(p),
   );
   return { instruction, position };
 }
@@ -84,23 +95,25 @@ export async function undoTrade(p: MarketRef & { trader: TransactionSigner; trad
     [
       signer(p.trader),
       w(p.market),
-      w(await vaultPda(p.market)),
+      w(await vaultPda(p.market, pid(p))),
       w(p.position),
       r(p.collateralMint),
       w(p.traderCollateral),
       r(p.tokenProgram ?? TOKEN_PROGRAM_ID),
     ],
     IX.undoTrade,
+    undefined,
+    pid(p),
   );
 }
 
 export async function addLiquidity(p: MarketRef & { provider: TransactionSigner; providerCollateral: Address; depositIndex: bigint; amount: bigint }) {
-  const deposit = await depositPda(p.market, p.depositIndex);
+  const deposit = await depositPda(p.market, p.depositIndex, pid(p));
   const instruction = ix(
     [
       signer(p.provider),
       w(p.market),
-      w(await vaultPda(p.market)),
+      w(await vaultPda(p.market, pid(p))),
       w(deposit),
       r(p.collateralMint),
       w(p.providerCollateral),
@@ -109,25 +122,28 @@ export async function addLiquidity(p: MarketRef & { provider: TransactionSigner;
     ],
     IX.addLiquidity,
     new Uint8Array(getU64Encoder().encode(p.amount)),
+    pid(p),
   );
   return { instruction, deposit };
 }
 
 /** Registers the token's Raydium CPMM pool (quoted in USDC or SOL) as the settlement source. */
-export function setSource(p: { creator: TransactionSigner; market: Address; poolState: Address; baseMint: Address }) {
-  return ix([signer(p.creator, false), w(p.market), r(p.poolState), r(p.baseMint)], IX.setSource);
+export function setSource(p: ProgramRef & { creator: TransactionSigner; market: Address; poolState: Address; baseMint: Address }) {
+  return ix([signer(p.creator, false), w(p.market), r(p.poolState), r(p.baseMint)], IX.setSource, undefined, pid(p));
 }
 
 /** `solUsd` is the Pyth SOL/USD price update account, needed only for SOL-quoted pools. */
-export function observe(p: {
-  market: Address;
-  poolState: Address;
-  observationState: Address;
-  token0Vault: Address;
-  token1Vault: Address;
-  baseMint: Address;
-  solUsd?: Address;
-}) {
+export function observe(
+  p: ProgramRef & {
+    market: Address;
+    poolState: Address;
+    observationState: Address;
+    token0Vault: Address;
+    token1Vault: Address;
+    baseMint: Address;
+    solUsd?: Address;
+  },
+) {
   return ix(
     [
       w(p.market),
@@ -136,19 +152,21 @@ export function observe(p: {
       r(p.token0Vault),
       r(p.token1Vault),
       r(p.baseMint),
-      // anchor reads its own program id as "no account" for optional slots
-      r(p.solUsd ?? DEBUT_PROGRAM_ID),
+      // anchor reads the program's own id as "no account" for optional slots
+      r(p.solUsd ?? pid(p)),
     ],
     IX.observe,
+    undefined,
+    pid(p),
   );
 }
 
-export function settle(market: Address) {
-  return ix([w(market)], IX.settle);
+export function settle(market: Address, programId: Address = DEBUT_PROGRAM_ID) {
+  return ix([w(market)], IX.settle, undefined, programId);
 }
 
-export function voidMarket(market: Address) {
-  return ix([w(market)], IX.void);
+export function voidMarket(market: Address, programId: Address = DEBUT_PROGRAM_ID) {
+  return ix([w(market)], IX.void, undefined, programId);
 }
 
 export async function claimPosition(p: MarketRef & { owner: TransactionSigner; ownerCollateral: Address; position: Address }) {
@@ -156,13 +174,15 @@ export async function claimPosition(p: MarketRef & { owner: TransactionSigner; o
     [
       signer(p.owner),
       w(p.market),
-      w(await vaultPda(p.market)),
+      w(await vaultPda(p.market, pid(p))),
       w(p.position),
       r(p.collateralMint),
       w(p.ownerCollateral),
       r(p.tokenProgram ?? TOKEN_PROGRAM_ID),
     ],
     IX.claimPosition,
+    undefined,
+    pid(p),
   );
 }
 
@@ -171,12 +191,14 @@ export async function claimLp(p: MarketRef & { owner: TransactionSigner; ownerCo
     [
       signer(p.owner),
       w(p.market),
-      w(await vaultPda(p.market)),
+      w(await vaultPda(p.market, pid(p))),
       w(p.deposit),
       r(p.collateralMint),
       w(p.ownerCollateral),
       r(p.tokenProgram ?? TOKEN_PROGRAM_ID),
     ],
     IX.claimLp,
+    undefined,
+    pid(p),
   );
 }

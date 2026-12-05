@@ -1,11 +1,11 @@
 import { address, getAddressDecoder, type Address } from "@solana/kit";
 
-export const RAYDIUM_CPMM = address("CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C");
-export const RAYDIUM_CPMM_DEVNET = address("DRaycpLY18LhpbydsBWbVJtxpNv9oXPgjRSfpF2bWpYb");
-export const PYTH_RECEIVER = address("rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ");
-export const WSOL = address("So11111111111111111111111111111111111111112");
+export const RAYDIUM_CPMM: Address = address("CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C");
+export const RAYDIUM_CPMM_DEVNET: Address = address("DRaycpLY18LhpbydsBWbVJtxpNv9oXPgjRSfpF2bWpYb");
+export const PYTH_RECEIVER: Address = address("rec5EKMGg6MxZYaMdyBfgwp4d5rB9T1VQH5pJv5LtFJ");
+export const WSOL: Address = address("So11111111111111111111111111111111111111112");
 /** Pyth's sponsored SOL/USD price feed account (shard 0), on mainnet and devnet. */
-export const PYTH_SOL_USD = address("7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE");
+export const PYTH_SOL_USD: Address = address("7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE");
 export const SOL_USD_FEED_ID = "ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d";
 
 export const POOL_STATE_DISC = [247, 237, 227, 245, 215, 195, 222, 70];

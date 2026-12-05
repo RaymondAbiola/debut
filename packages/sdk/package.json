@@ -9,7 +9,7 @@
     "./math": "./src/math.ts"
   },
   "scripts": {
-    "test": "node --test test/math.test.ts test/quote.test.ts test/budget.test.ts test/idl.test.ts",
+    "test": "node --test test/math.test.ts test/quote.test.ts test/budget.test.ts test/idl.test.ts test/program-id.test.ts",
     "test:e2e": "node --test test/e2e.test.ts",
     "typecheck": "tsc -p ."
   },
