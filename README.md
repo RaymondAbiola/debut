@@ -6,7 +6,7 @@ Debut is a prediction market for launch valuations on Solana. Instead of a ladde
 
 It is the first Solana implementation of Paradigm's [Distribution Markets](https://www.paradigm.xyz/2024/12/distribution-markets), with the parts the paper leaves open (fees, liquidity accounting, sizing a trade to a budget, exits and settlement) designed and built here.
 
-**Live on devnet:** program [`2xHEH5W7Gct8cNFKZ9rnfNKSxsRK17r3ZvJe8M1HXFDh`](https://explorer.solana.com/address/2xHEH5W7Gct8cNFKZ9rnfNKSxsRK17r3ZvJe8M1HXFDh?cluster=devnet), with two markets settling from a real Raydium CPMM pool. See [What is live](#what-is-live).
+**Live on devnet:** web app at [raymondabiola.github.io/debut](https://raymondabiola.github.io/debut/), program [`2xHEH5W7Gct8cNFKZ9rnfNKSxsRK17r3ZvJe8M1HXFDh`](https://explorer.solana.com/address/2xHEH5W7Gct8cNFKZ9rnfNKSxsRK17r3ZvJe8M1HXFDh?cluster=devnet), with two markets settling from a real Raydium CPMM pool. See [What is live](#what-is-live).
 
 ## The problem
 
@@ -41,6 +41,7 @@ All on devnet, with test money. The launch token is a demo token created for thi
 
 | | Address |
 | --- | --- |
+| Web app | [raymondabiola.github.io/debut](https://raymondabiola.github.io/debut/) (GitHub Pages, built from `apps/web` on every push) |
 | Debut program | [`2xHEH5W7Gct8cNFKZ9rnfNKSxsRK17r3ZvJe8M1HXFDh`](https://explorer.solana.com/address/2xHEH5W7Gct8cNFKZ9rnfNKSxsRK17r3ZvJe8M1HXFDh?cluster=devnet) (IDL published on chain) |
 | Raydium CPMM pool (demo token / test USDC) | [`Gymgnag88T5G4tUUP7FHDpqYBpRPrdBSeTR4dBzwHKv6`](https://explorer.solana.com/address/Gymgnag88T5G4tUUP7FHDpqYBpRPrdBSeTR4dBzwHKv6?cluster=devnet) |
 | Market **DEMO**, open through judging | [`GmWJRrFYUn93kwzeyzh7EHGnjk4GQVeagfJKgVxHnSnb`](https://explorer.solana.com/address/GmWJRrFYUn93kwzeyzh7EHGnjk4GQVeagfJKgVxHnSnb?cluster=devnet) |
