@@ -89,6 +89,21 @@ pnpm test:e2e               # the real program in litesvm
 
 The end-to-end suite runs whole markets against the compiled program: liquidity, trades priced exactly as quoted, a $50 budget trade charged within budget, rejected collateral claims, undo, a sandwiched pool reading that stays honest, a held manipulation that the median ignores, settlement, and claims that each pay exactly what the math predicts with no more than a few units of dust left in the vault. It also covers SOL-quoted pools priced through real Pyth SOL/USD data, stale and missing prices, bogus pools, Token-2022 collateral being refused, fees of undone trades on a void, and claim permissions. CI runs all of it on every push.
 
+The suite uses a stand-in pool, so there is also a read-only check against live mainnet accounts. `packages/sdk/test/mainnet-check.ts` fetches a real Raydium CPMM pool, its observation account, vaults, mints and (for SOL pools) the Pyth SOL/USD account, loads them into litesvm, and runs the compiled program through create, observe and settle on them. Nothing is sent to mainnet.
+
+```sh
+cd packages/sdk && node test/mainnet-check.ts <pool address>
+```
+
+Run on Dec 7, 2026 against two of the largest CPMM pools, the program's FDV matched the same figure recomputed outside the program from the same accounts (reserves, mint supply and Pyth price):
+
+| Pool | Quote | Program FDV | Recomputed from the same accounts |
+| --- | --- | --- | --- |
+| [USELESS / SOL](https://explorer.solana.com/address/Q2sPHPdUWFMg7M7wwrQKLrn619cAucfRsmhVJffodSp) | SOL, through Pyth | $78,941,986 | $78,942,016 (0.000% apart) |
+| [DOOD / USDC](https://explorer.solana.com/address/5KXE8RMF7iW9Ptn665AHfzsMFjYb4LV2Ta8eZEtsTwWC) | USDC | $10,819,220 | $10,820,653 (0.013% apart) |
+
+DexScreener's listed price for the same pools, taken a few seconds to a minute later, implied $10.82M for DOOD (within 0.01%) and $79.14M for USELESS (0.25% higher; the Pyth price and the pool snapshot are not from the same instant as DexScreener's). The check reads one snapshot of each pool, so it shows the program decodes real accounts and prices them correctly. Manipulation resistance is covered by the end-to-end tests above, not by this check.
+
 To watch a market from start to finish on a local validator:
 
 ```sh
