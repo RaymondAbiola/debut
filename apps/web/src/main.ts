@@ -7,7 +7,8 @@ import { marketList } from "./views/marketList";
 import { marketPage } from "./views/marketPage";
 import { portfolio } from "./views/portfolio";
 import { createPage } from "./views/createPage";
-import { RPC, PROGRAM, local, chain } from "./config";
+import { RPC, PROGRAM, local, chain, FAUCET_MINT } from "./config";
+import { faucetInstructions, faucetKeyPair } from "./faucet";
 import { rpc, accounts, bytes } from "./rpc";
 import {
   esc,
@@ -398,6 +399,9 @@ function bind() {
       }
     });
   document
+    .querySelectorAll<HTMLButtonElement>("[data-faucet]")
+    .forEach((b) => (b.onclick = () => getTestUsdc(b)));
+  document
     .querySelectorAll<HTMLButtonElement>("[data-undo]")
     .forEach((b) => (b.onclick = () => undo(b.dataset.undo!)));
   document.querySelectorAll<HTMLButtonElement>("[data-market]").forEach(
@@ -658,6 +662,26 @@ async function connect() {
 async function send(instruction: Instruction) {
   if (!wallet || !account) throw new Error("Connect your wallet first.");
   return sendTransaction(instruction, wallet, account, notice);
+}
+async function getTestUsdc(button: HTMLButtonElement) {
+  if (!wallet || !account || !FAUCET_MINT) return;
+  button.disabled = true;
+  try {
+    await sendTransaction(
+      await faucetInstructions(address(FAUCET_MINT), address(account.address)),
+      wallet,
+      account,
+      notice,
+      await faucetKeyPair(),
+    );
+    notice("1,000 test USDC added to your wallet.");
+  } catch (e) {
+    notice(
+      `${(e as Error).message} Make sure the wallet has a little devnet SOL for fees.`,
+    );
+  } finally {
+    button.disabled = false;
+  }
 }
 async function trade() {
   if (!account) {

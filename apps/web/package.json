@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@debut/sdk": "workspace:*",
+    "@solana-program/token": "^0.18.0",
     "@solana/kit": "^8.6.0"
   },
   "devDependencies": {

@@ -5,6 +5,7 @@ import {
   createTransactionMessage,
   getTransactionEncoder,
   getBase58Decoder,
+  partiallySignTransaction,
   pipe,
   setTransactionMessageFeePayer,
   setTransactionMessageLifetimeUsingBlockhash,
@@ -14,10 +15,11 @@ import { chain } from "./config";
 import { rpc } from "./rpc";
 import type { Wallet } from "./main";
 export async function sendTransaction(
-  instruction: Instruction,
+  instruction: Instruction | Instruction[],
   wallet: Wallet,
   account: Wallet["accounts"][number],
   notice: (message: string, signature?: string) => void,
+  cosign?: CryptoKeyPair,
 ) {
   notice("Waiting for your wallet...");
   try {
@@ -28,10 +30,11 @@ export async function sendTransaction(
       createTransactionMessage({ version: 0 }),
       (m) => setTransactionMessageFeePayer(address(account!.address), m),
       (m) => setTransactionMessageLifetimeUsingBlockhash(block.value, m),
-      (m) => appendTransactionMessageInstructions([instruction], m),
+      (m) => appendTransactionMessageInstructions([instruction].flat(), m),
     );
+    const compiled = compileTransaction(message);
     const transaction = getTransactionEncoder().encode(
-      compileTransaction(message),
+      cosign ? await partiallySignTransaction([cosign], compiled) : compiled,
     );
     const result = await wallet.features[
       "solana:signAndSendTransaction"

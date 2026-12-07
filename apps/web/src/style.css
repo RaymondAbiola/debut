@@ -1632,3 +1632,28 @@ h2 {
     transform: scaleY(0.38);
   }
 }
+.trade-panel .faucet {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #eef2e6;
+  color: #3b4a3a;
+  font-size: 12px;
+  line-height: 1.55;
+  text-align: center;
+}
+.trade-panel .faucet a {
+  text-decoration: underline;
+}
+.trade-panel .faucet button.link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: #9d4022;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.trade-panel .faucet button.link:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}

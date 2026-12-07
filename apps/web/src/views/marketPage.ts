@@ -1,6 +1,7 @@
 import { curveMark } from "./marks";
 import { html } from "./html";
 import * as sdk from "@debut/sdk";
+import { FAUCET_MINT } from "../config";
 import {
   esc,
   money,
@@ -208,6 +209,7 @@ export function marketPage(ctx: ViewContext) {
           Collateral is locked until settlement. Only the latest unchanged trade
           can be undone. No liquidations.
         </p>
+        ${m.collateralMint === FAUCET_MINT ? `<p class="faucet">${account ? `This is devnet demo money. <button type="button" class="link" data-faucet>Get 1,000 test USDC</button> (needs a little devnet SOL for fees, <a href="https://faucet.solana.com" target="_blank" rel="noopener noreferrer">get some here</a>).` : `This is devnet demo money. Connect a wallet with a little devnet SOL (<a href="https://faucet.solana.com" target="_blank" rel="noopener noreferrer">faucet.solana.com</a>), then get 1,000 free test USDC here.`}</p>` : ""}
         <div id="action-error"></div>
       </aside>`
       }

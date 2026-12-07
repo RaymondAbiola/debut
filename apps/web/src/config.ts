@@ -7,3 +7,7 @@ export const PROGRAM = address(
 );
 export const local = /localhost|127\.0\.0\.1/.test(RPC);
 export const chain = local ? "solana:localnet" : "solana:devnet";
+export const FAUCET_MINT = local
+  ? undefined
+  : import.meta.env.VITE_FAUCET_MINT ||
+    "ExfoZ1zGYa9NUz4jMjrywhJ8sgAvQaCqSa3uu3PCBeFA";
