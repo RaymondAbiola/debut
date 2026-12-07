@@ -71,7 +71,7 @@ export function marketPage(ctx: ViewContext) {
           >${m.status === 1 ? "SETTLED AT" : m.status === 2 ? "MARKET VOIDED" : "MARKET MEDIAN"}</span
         ><strong
           >${m.status === 1 ? fdv(sdk.xToFdv(m.outcome)) : m.status === 2 ? "Refunds open" : fdv(sdk.impliedMedianFdv(m))}</strong
-        ><small>Opened at ${e.opening ? fdv(e.opening) : "unavailable"}</small>
+        >${e.opening ? `<small>Opened at ${fdv(e.opening)}</small>` : ""}
       </div>
     </div>
     <div class="detail-grid">
