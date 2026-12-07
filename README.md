@@ -46,7 +46,7 @@ All on devnet, with test money. The launch token is a demo token created for thi
 | Raydium CPMM pool (demo token / test USDC) | [`Gymgnag88T5G4tUUP7FHDpqYBpRPrdBSeTR4dBzwHKv6`](https://explorer.solana.com/address/Gymgnag88T5G4tUUP7FHDpqYBpRPrdBSeTR4dBzwHKv6?cluster=devnet) |
 | Market **DEMO**, open through judging | [`GmWJRrFYUn93kwzeyzh7EHGnjk4GQVeagfJKgVxHnSnb`](https://explorer.solana.com/address/GmWJRrFYUn93kwzeyzh7EHGnjk4GQVeagfJKgVxHnSnb?cluster=devnet) |
 | Market **DEMO FAST**, settled live | [`3icMqswe1ERTKiKyJPpwCHyS3G3Eit41PNVRDCpjQwL6`](https://explorer.solana.com/address/3icMqswe1ERTKiKyJPpwCHyS3G3Eit41PNVRDCpjQwL6?cluster=devnet) |
-| Test USDC mint | [`ExfoZ1zGYa9NUz4jMjrywhJ8sgAvQaCqSa3uu3PCBeFA`](https://explorer.solana.com/address/ExfoZ1zGYa9NUz4jMjrywhJ8sgAvQaCqSa3uu3PCBeFA?cluster=devnet) |
+| Test USDC mint (open faucet) | [`ExfoZ1zGYa9NUz4jMjrywhJ8sgAvQaCqSa3uu3PCBeFA`](https://explorer.solana.com/address/ExfoZ1zGYa9NUz4jMjrywhJ8sgAvQaCqSa3uu3PCBeFA?cluster=devnet), mint authority is the public faucet key `GkexfHQ9oesfEvisdAtK2CagRQdDyiFo5dTxHvtpDi9d` |
 | Demo launch token | [`9CoVTUs1YRzDhp3Jb8fmQpwoPShFgUCooQaUF5Pgai5b`](https://explorer.solana.com/address/9CoVTUs1YRzDhp3Jb8fmQpwoPShFgUCooQaUF5Pgai5b?cluster=devnet) |
 
 **DEMO FAST, start to finish on devnet (Dec 7, 2026).** Two traders each sized a trade to a $100 budget: alice believed $400M to $650M, bob $80M to $250M. Trading closed after 10 minutes. While swaps ran on the pool, the keeper checkpointed it every two minutes for 20 minutes (7 samples, the first [observe](https://explorer.solana.com/tx/CKEEc8M3L4TFJuenGr1rcVkTxXsD92FBgTRU5x4b8LJe4WvsNCQAHVUaCqvn1AokBC7MbGmM6DYMfZcFT39vScE?cluster=devnet)), then [settled](https://explorer.solana.com/tx/2jCKnZWXeSMVkoNCNtvVfVCgq6iEPbqPEkZsFFkWq5WxproXUQ7tMKiTothvQQ1qwJg1yEEMaMAVyUkkxaHBzJdm?cluster=devnet) at **$505.6M**.
@@ -130,7 +130,16 @@ liquidity provider put in 10000.00 USDC, got 11700.02 USDC
 pnpm --filter @debut/web dev     # defaults to devnet; see apps/web/README.md for a local validator
 ```
 
-Connect a Wallet Standard wallet (Phantom, Solflare) on devnet. Trading needs devnet SOL for fees and the market's test USDC.
+Connect a Wallet Standard wallet (Phantom, Solflare) on devnet.
+
+**To trade the live DEMO market:**
+
+1. Get a little devnet SOL for fees from [faucet.solana.com](https://faucet.solana.com).
+2. Open the app, connect your wallet and open the DEMO market.
+3. Press "Get 1,000 test USDC" under the trade panel. Your wallet signs one transaction that creates your token account and mints you 1,000 test USDC.
+4. Enter a belief and a budget, review the exact quote and sign the trade.
+
+The test USDC is worthless and exists only on devnet. Its mint authority is a key anyone can derive from the public seed in [`apps/web/src/faucet.ts`](apps/web/src/faucet.ts), so the faucet needs no server. The faucet only appears on markets whose collateral is that mint; it is never shown on a local validator. `packages/devnet/src/faucet-authority.ts` is the script that handed the mint over.
 
 ## Keeper
 

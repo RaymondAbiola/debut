@@ -39,4 +39,5 @@ This is the team's own review of the Debut program, SDK and keeper, done during 
 - **Early exit.** Positions are held to settlement; only the latest untouched trade can be undone.
 - **curve25519-dalek 4.1.3 (RUSTSEC-2026-0620),** an arithmetic bug in its AVX-512 backend. It is pulled in through `spl-token-2022` by `anchor-spl`; the fix is a new major version that the Anchor dependency tree does not accept yet. The deployed program runs on SBF, which has no AVX-512, so the affected code path cannot run on chain.
 - **bincode 1.3.3 is unmaintained (RUSTSEC-2025-0141),** a warning with no known vulnerability, pulled in by the Solana crates.
+- **The devnet test USDC has an open mint.** Its authority is a key derived from a public seed so the web app can mint demo money without a server. Anyone can mint any amount. That is intended for the devnet demo (the token has no value, and the program only requires collateral to be a classic SPL Token mint), and it is not how a mainnet market would be set up: those use real USDC.
 - **Upgrade authority.** The program is deployed upgradeable; whoever holds the upgrade key can change it.
