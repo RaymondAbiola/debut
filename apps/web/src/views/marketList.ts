@@ -119,7 +119,7 @@ export function marketList(ctx: ViewContext) {
         </div>
         <span class="hint">Valuation, one day after launch</span>
       </div>
-      ${error ? `<div class="notice error">${esc(error)} <button id="retry">Try again</button></div>` : ""}${status ? `<div class="empty">${esc(status)}</div>` : ""}
+      ${error ? `<div class="notice error">${esc(error)} <button id="retry">Try again</button></div>` : ""}${status && !loading ? `<div class="empty">${esc(status)}</div>` : ""}${loading ? `<div class="market-grid skeleton-grid" role="status" aria-label="Loading markets"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>` : ""}
       <div class="market-grid">
         ${entries
           .map((e) => {
@@ -128,6 +128,33 @@ export function marketList(ctx: ViewContext) {
           })
           .join("")}
       </div>
+    </section>
+    <section class="how-strip">
+      <div class="eyebrow">HOW IT WORKS</div>
+      <div class="how-steps">
+        <div>
+          <b>01</b><strong>Share a belief</strong
+          ><span>Choose a valuation range and confidence.</span>
+        </div>
+        <div>
+          <b>02</b><strong>Set your budget</strong
+          ><span>Decide how much you are willing to risk.</span>
+        </div>
+        <div>
+          <b>03</b><strong>Move the curve</strong
+          ><span>Your trade updates the market's view.</span>
+        </div>
+        <div>
+          <b>04</b><strong>Market settles</strong
+          ><span>The launch pool's price determines the result.</span>
+        </div>
+      </div>
+      <a
+        href="https://github.com/raymondabiola/debut#how-it-works"
+        target="_blank"
+        rel="noreferrer"
+        >Read how Debut works ↗</a
+      >
     </section>
     <section class="why-section">
       <div>

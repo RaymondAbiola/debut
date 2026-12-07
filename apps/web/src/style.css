@@ -1456,3 +1456,149 @@ h2 {
     font-size: 14px !important;
   }
 }
+.break-even-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 12px;
+  color: #435746;
+  font-size: 11px;
+  font-weight: 700;
+}
+.break-even-pill {
+  background: #edf3e9;
+  border: 1px solid #ceddca;
+  border-radius: 999px;
+  padding: 5px 9px;
+  white-space: nowrap;
+}
+.mobile-trade-bar {
+  display: none;
+}
+@media (max-width: 719px) {
+  .detail {
+    padding-bottom: 100px;
+  }
+  .mobile-trade-bar {
+    position: fixed;
+    z-index: 30;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    background: #fff;
+    border-top: 1px solid #ceddca;
+    box-shadow: 0 -5px 20px #203d2c1a;
+    padding: 10px 5% calc(10px + env(safe-area-inset-bottom));
+  }
+  .mobile-trade-bar span,
+  .mobile-trade-bar strong {
+    display: block;
+  }
+  .mobile-trade-bar div span {
+    color: #56624f;
+    font-size: 10px;
+    letter-spacing: 1px;
+    font-weight: 700;
+  }
+  .mobile-trade-bar strong {
+    font:
+      23px "DM Serif Display",
+      Georgia,
+      serif;
+  }
+  .mobile-trade-button {
+    border: 0;
+    border-radius: 6px;
+    background: #9d4022;
+    color: #fff;
+    padding: 12px 22px;
+    min-width: 110px;
+    font-weight: 700;
+  }
+  .mobile-trade-button span {
+    display: inline;
+    margin-left: 12px;
+  }
+  .trade-panel {
+    scroll-margin-top: 15px;
+  }
+  .chart text,
+  .payoff svg text,
+  .samples-panel svg text {
+    font-size: 30px;
+  }
+  .chart .axis-title {
+    font-size: 28px;
+  }
+  .chart .marker-label {
+    font-size: 28px !important;
+  }
+  .mobile-minor-tick {
+    display: none;
+  }
+  .payoff svg,
+  .samples-panel svg {
+    overflow: visible;
+  }
+}
+.skeleton-card {
+  height: 240px;
+  border: 1px solid #dbe4d8;
+  border-radius: 9px;
+  background: linear-gradient(90deg, #edf2e9 25%, #f7faf4 50%, #edf2e9 75%);
+  background-size: 200% 100%;
+  animation: skeleton-pulse 1.8s ease-in-out infinite;
+}
+@keyframes skeleton-pulse {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-card {
+    animation: none;
+  }
+}
+.how-strip {
+  border-top: 1px solid #dce4d8;
+  padding: 52px 0;
+}
+.how-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 22px;
+  margin: 24px 0;
+}
+.how-steps div {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.how-steps b {
+  color: #9d4022;
+  font-size: 11px;
+}
+.how-steps strong {
+  font-size: 14px;
+}
+.how-steps span {
+  color: #4d5e4d;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.how-strip > a {
+  color: #804026;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: underline;
+}
+@media (max-width: 719px) {
+  .how-steps {
+    grid-template-columns: 1fr 1fr;
+  }
+}

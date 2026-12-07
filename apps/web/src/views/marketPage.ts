@@ -90,15 +90,7 @@ export function marketPage(ctx: ViewContext) {
             </div>
           </div>
           ${chart(e, ctx)} ${bracketOdds(e, ctx)}
-          <div class="odds">
-            <span class="odds-icon">${curveMark(22)}</span>
-            <div>
-              <b>Market says ${Math.round(odds * 100)}%</b><br /><span
-                >chance of landing between ${fdv(low * 1e6)} and
-                ${fdv(high * 1e6)}</span
-              >
-            </div>
-          </div>
+          ${m.status === 0 ? `<div class="odds"><span class="odds-icon">${curveMark(22)}</span><div><b>Market says ${Math.round(odds * 100)}%</b><br/><span>chance of landing between ${fdv(low * 1e6)} and ${fdv(high * 1e6)}</span></div></div>` : ""}
         </section>
         ${payoff(ctx)} ${m.status !== 0 ? samplesPanel(e) : ""}
         <section class="panel details-panel">
@@ -220,5 +212,6 @@ export function marketPage(ctx: ViewContext) {
       </aside>`
       }
     </div>
+    ${state(m) === "Open" ? `<div class="mobile-trade-bar"><div><span>MARKET MEDIAN</span><strong>${fdv(sdk.impliedMedianFdv(m))}</strong></div><button type="button" class="mobile-trade-button">Trade <span>↓</span></button></div>` : ""}
   </main>`;
 }

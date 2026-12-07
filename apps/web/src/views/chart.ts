@@ -44,14 +44,14 @@ export function chart(entry: Entry, ctx: ViewContext) {
   const xPos = (x: number) => 60 + (Math.log(x / lo) / Math.log(hi / lo)) * 640;
   const grids = [0, 0.25, 0.5, 0.75, 1]
     .map(
-      (t) =>
-        `<line x1="60" y1="${216 - t * 180}" x2="700" y2="${216 - t * 180}" class="chart-grid"/><text x="50" y="${220 - t * 180}" text-anchor="end">${(max * t).toFixed(2)}</text>`,
+      (t, i) =>
+        `<line x1="60" y1="${216 - t * 180}" x2="700" y2="${216 - t * 180}" class="chart-grid"/><text class="${i % 2 ? "mobile-minor-tick" : ""}" x="50" y="${220 - t * 180}" text-anchor="end">${(max * t).toFixed(2)}</text>`,
     )
     .join("");
   const ticks = [0, 0.25, 0.5, 0.75, 1]
     .map(
-      (t) =>
-        `<text x="${60 + t * 640}" y="240" text-anchor="middle">${fdv(Math.exp(Math.log(lo) + Math.log(hi / lo) * t))}</text>`,
+      (t, i) =>
+        `<text class="${i % 2 ? "mobile-minor-tick" : ""}" x="${60 + t * 640}" y="240" text-anchor="${i === 0 ? "start" : i === 4 ? "end" : "middle"}">${fdv(Math.exp(Math.log(lo) + Math.log(hi / lo) * t))}</text>`,
     )
     .join("");
   const marker = (x: number, label: string, cls: string, dy: number) =>

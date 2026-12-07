@@ -467,6 +467,19 @@ function bind() {
   document
     .querySelector<HTMLButtonElement>("#trade")
     ?.addEventListener("click", trade);
+  document
+    .querySelector<HTMLButtonElement>(".mobile-trade-button")
+    ?.addEventListener("click", () => {
+      document
+        .querySelector(".trade-panel")
+        ?.scrollIntoView({
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
+            .matches
+            ? "auto"
+            : "smooth",
+          block: "start",
+        });
+    });
   const graph = document.querySelector<SVGElement>(".chart");
   if (graph && selected) {
     let dragging = false;
