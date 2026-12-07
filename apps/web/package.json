@@ -1,0 +1,20 @@
+{
+  "name": "@debut/web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@debut/sdk": "workspace:*",
+    "@solana/kit": "^8.6.0"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}
