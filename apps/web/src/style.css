@@ -1602,3 +1602,33 @@ h2 {
     grid-template-columns: 1fr 1fr;
   }
 }
+@media (max-width: 719px) {
+  .detail-grid > .result-panel {
+    grid-row: 1;
+  }
+}
+@media (max-width: 520px) {
+  .chart {
+    height: 255px;
+  }
+  .chart .axis-title {
+    display: none;
+  }
+  .payoff-chart {
+    height: 250px;
+  }
+  .samples-panel svg {
+    height: 150px;
+  }
+  .chart text,
+  .payoff-chart text {
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scaleY(0.5);
+  }
+  .samples-panel svg text {
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scaleY(0.38);
+  }
+}
