@@ -357,7 +357,7 @@ async function loadRecent(e: Entry) {
                 `<div class="portfolio-row"><div><b>${short(p.owner)}</b><small>Trade #${p.index}</small></div><div><b>${fdv(sdk.impliedMedianFdv({ mu: p.gMu }))}</b><small>New median</small></div><div><b>${money(units(p.collateral, e.market.collateralDecimals))}</b><small>Collateral</small></div></div>`,
             )
             .join("")
-        : '<div class="empty compact">No trades yet.</div>';
+        : `<div class="empty compact">${e.market.tradeCount > 0n ? `${e.market.tradeCount} ${e.market.tradeCount === 1n ? "trade" : "trades"}, positions claimed.` : "No trades yet."}</div>`;
   } catch {
     if (el.isConnected) el.textContent = "Unable to load recent trades.";
   }
@@ -457,51 +457,72 @@ function bind() {
       }),
   );
   document
+    .querySelector<HTMLAnchorElement>(".hero-cta")
+    ?.addEventListener("click", (event) => {
+      event.preventDefault();
+      document
+        .querySelector("#market-section")
+        ?.scrollIntoView({ behavior: "smooth" });
+    });
+  document
     .querySelector<HTMLButtonElement>("#trade")
     ?.addEventListener("click", trade);
   const graph = document.querySelector<SVGElement>(".chart");
   if (graph && selected) {
     let dragging = false;
+    const fractionAt = (event: PointerEvent) => {
+      const rect = graph.getBoundingClientRect();
+      const svgX = ((event.clientX - rect.left) / rect.width) * 720;
+      return Math.max(0, Math.min(1, (svgX - 60) / 640));
+    };
+    const show = (event: PointerEvent) => {
+      const t = fractionAt(event),
+        lo = Number(graph.dataset.low),
+        hi = Number(graph.dataset.high);
+      const value = Math.exp(Math.log(lo) + Math.log(hi / lo) * t);
+      const sigma = Number(graph.dataset.sigma),
+        z = (Math.log(value) - Number(graph.dataset.mu)) / sigma;
+      const density = Math.exp((-z * z) / 2) / (sigma * Math.sqrt(2 * Math.PI));
+      const readout = graph.parentElement?.querySelector(".plot-readout");
+      if (readout)
+        readout.textContent = `${fdv(value)} valuation · market density ${density.toFixed(3)} per log valuation`;
+    };
     const move = (event: PointerEvent) => {
       if (!selected) return;
-      const rect = graph.getBoundingClientRect();
-      const fraction = Math.max(
-        0,
-        Math.min(1, (event.clientX - rect.left) / rect.width),
-      );
-      const mid = sdk.impliedMedianFdv(selected.market);
+      const rect = graph.getBoundingClientRect(),
+        fraction = fractionAt(event);
+      const lo = Number(graph.dataset.low),
+        hi = Number(graph.dataset.high);
       centre = Math.max(
         1,
-        Math.round(
-          Math.exp(Math.log(mid / 30) + fraction * Math.log(900)) / 1e6,
-        ),
+        Math.round(Math.exp(Math.log(lo) + fraction * Math.log(hi / lo)) / 1e6),
       );
       width = Math.max(
         sdk.toNumber(selected.market.sigmaFloor),
         Math.min(3, (3 * (event.clientY - rect.top)) / rect.height),
       );
       const marker = graph.querySelector<SVGElement>(".drag-marker");
-      if (marker) {
-        marker.setAttribute("cx", String(fraction * 720));
-        marker.setAttribute(
-          "cy",
-          String(
-            Math.max(
-              10,
-              Math.min(205, ((event.clientY - rect.top) / rect.height) * 240),
-            ),
+      marker?.setAttribute("cx", String(60 + fraction * 640));
+      marker?.setAttribute(
+        "cy",
+        String(
+          Math.max(
+            30,
+            Math.min(216, ((event.clientY - rect.top) / rect.height) * 255),
           ),
-        );
-        marker.setAttribute("visibility", "visible");
-      }
+        ),
+      );
+      marker?.setAttribute("visibility", "visible");
     };
     graph.addEventListener("pointerdown", (event) => {
-      if (mode !== "advanced") return;
+      show(event);
+      if (mode !== "advanced" || selected?.market.status !== 0) return;
       dragging = true;
       graph.setPointerCapture(event.pointerId);
       move(event);
     });
     graph.addEventListener("pointermove", (event) => {
+      show(event);
       if (dragging) move(event);
     });
     graph.addEventListener("pointerup", (event) => {
@@ -514,6 +535,28 @@ function bind() {
     graph.addEventListener("pointercancel", () => {
       dragging = false;
     });
+  }
+  const payoffGraph = document.querySelector<SVGElement>(".payoff-chart");
+  if (payoffGraph) {
+    const show = (event: PointerEvent) => {
+      const rect = payoffGraph.getBoundingClientRect();
+      const x = ((event.clientX - rect.left) / rect.width) * 720;
+      const t = Math.max(0, Math.min(1, (x - 65) / 630));
+      const low = Number(payoffGraph.dataset.low),
+        high = Number(payoffGraph.dataset.high);
+      const value = Math.exp(Math.log(low) + Math.log(high / low) * t);
+      const points = payoffGraph.dataset.pnl!.split(",").map(Number),
+        at = t * (points.length - 1),
+        i = Math.floor(at);
+      const pnl =
+        points[i] +
+        (points[Math.min(i + 1, points.length - 1)] - points[i]) * (at - i);
+      const out = payoffGraph.parentElement?.querySelector(".payoff-readout");
+      if (out)
+        out.textContent = `If it lands at ${fdv(value)}, you ${pnl < 0 ? "lose" : "make"} ${money(Math.abs(pnl))}.`;
+    };
+    payoffGraph.addEventListener("pointermove", show);
+    payoffGraph.addEventListener("pointerdown", show);
   }
   document
     .querySelectorAll<HTMLButtonElement>("[data-claim-position]")

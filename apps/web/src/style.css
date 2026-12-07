@@ -953,3 +953,506 @@ footer b {
 .details-panel form .primary {
   max-width: 300px;
 }
+/* Product visual system */
+:root {
+  color: #1b2a21;
+  background: #f7f8f2;
+}
+h1,
+h2 {
+  letter-spacing: -0.02em;
+}
+.hero h1 {
+  font-size: clamp(58px, 6.4vw, 90px);
+  line-height: 1.04;
+  letter-spacing: -0.025em;
+}
+.hero h1 em,
+.why-section h2 em {
+  color: #9d4022;
+}
+.hero-label {
+  color: #9d4022;
+  margin-left: 12px;
+}
+.hero-cta {
+  display: inline-flex;
+  gap: 28px;
+  background: #9d4022;
+  color: #fff;
+  padding: 15px 19px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  margin-top: 28px;
+}
+.hero-cta:hover,
+.primary:hover:not(:disabled) {
+  background: #7e2e17;
+}
+.hero-meta {
+  margin-top: 34px;
+}
+.hero-art {
+  background: #dce9d5;
+  height: 330px;
+  border-radius: 10px;
+}
+.hero-curves {
+  bottom: 35px;
+}
+.hero-curves .tag.belief {
+  fill: #963a1f;
+}
+.hero-belief {
+  animation: curve-arrive 4s ease-in-out infinite alternate;
+  transform-origin: 60% 85%;
+}
+@keyframes curve-arrive {
+  from {
+    transform: translateX(-24px) scaleX(1.12);
+    opacity: 0.6;
+  }
+  to {
+    transform: translateX(0) scaleX(1);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-belief {
+    animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+}
+.live-strip {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.4fr;
+  background: #203d2c;
+  color: #fff;
+  border-radius: 9px;
+  padding: 21px 27px;
+  gap: 20px;
+}
+.live-strip div + div {
+  border-left: 1px solid #668171;
+  padding-left: 25px;
+}
+.live-strip span,
+.live-strip strong {
+  display: block;
+}
+.live-strip span {
+  color: #d6e6d6;
+  font-size: 10px;
+  letter-spacing: 1px;
+  font-weight: 700;
+}
+.live-strip strong {
+  margin-top: 8px;
+  font-size: 16px;
+}
+.market-section {
+  padding-bottom: 75px;
+}
+.market-card {
+  border-color: #dbe4d8;
+}
+.card-settled {
+  background: #f0f4ed;
+  border-color: #d2dfcf;
+}
+.card-void {
+  background: #f2f2ef;
+}
+.card-chart {
+  display: flex;
+  align-items: end;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  gap: 8px;
+}
+.card-chart .card-number {
+  margin-top: 26px;
+}
+.mini-curve {
+  width: 42%;
+  max-width: 155px;
+  height: auto;
+}
+.card-footer {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.card-opening {
+  margin-top: 10px;
+  font-size: 10px;
+  color: #56624f;
+}
+.why-section {
+  border-top: 1px solid #dce4d8;
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 65px;
+  padding: 72px 0 100px;
+}
+.why-section h2 {
+  font-size: 48px;
+  line-height: 1.06;
+  margin: 16px 0;
+}
+.why-section p {
+  color: #4d5e4d;
+  font-size: 14px;
+  line-height: 1.7;
+  max-width: 400px;
+}
+.evidence {
+  display: grid;
+  gap: 10px;
+  margin-top: 24px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #804026;
+  text-decoration: underline;
+}
+.comparison {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #eef3eb;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.comparison > div {
+  padding: 24px;
+}
+.comparison > div + div {
+  border-left: 1px solid #d5e2d2;
+}
+.comparison > div > span {
+  color: #4c5d4b;
+  font-size: 10px;
+  letter-spacing: 1px;
+  font-weight: 700;
+}
+.ladder-rows {
+  display: grid;
+  gap: 6px;
+  margin: 20px 0;
+}
+.ladder-rows div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid #dbe4d8;
+  background: white;
+  padding: 8px;
+  font-size: 10px;
+}
+.ladder-rows span {
+  color: #6a7669;
+}
+.compare-curve {
+  display: flex;
+  flex-direction: column;
+}
+.compare-curve .mini-curve {
+  width: 100%;
+  max-width: none;
+  margin: auto 0;
+}
+.comparison p {
+  font-size: 11px;
+}
+.primary {
+  background: #9d4022;
+}
+.form input[type="range"] {
+  accent-color: #a74724;
+}
+.legend .orange {
+  background: #a74724;
+}
+.legend .purple {
+  background: #4e5b4b;
+}
+.plot-wrap {
+  margin-top: 20px;
+}
+.chart {
+  margin-top: 0;
+  touch-action: pan-y;
+}
+.payoff svg {
+  margin-top: 20px;
+  touch-action: pan-y;
+}
+.chart text,
+.payoff svg text,
+.samples-panel svg text {
+  fill: #48594a;
+  font:
+    11px "DM Sans",
+    sans-serif;
+}
+.chart .axis-title {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+.chart-grid {
+  stroke: #e0e8de;
+  stroke-width: 1;
+}
+.chart-axis {
+  stroke: #8c9d8b;
+  stroke-width: 1;
+}
+.chart-zero {
+  stroke: #607660;
+  stroke-width: 1.2;
+  stroke-dasharray: 4 4;
+}
+.median-marker {
+  stroke: #607660;
+  stroke-width: 1.2;
+  stroke-dasharray: 4 4;
+}
+.outcome-marker {
+  stroke: #a74724;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+.marker-label {
+  font-size: 10px !important;
+  font-weight: 700;
+}
+.plot-readout {
+  color: #283d2e;
+  background: #f2f6ef;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 10px 12px;
+  min-height: 35px;
+}
+.plot-caption {
+  font-size: 10px;
+  color: #536451;
+  margin-top: 8px;
+}
+.brackets {
+  border-top: 1px solid #e1e9de;
+  margin-top: 22px;
+  padding-top: 20px;
+}
+.brackets h3 {
+  font:
+    24px "DM Serif Display",
+    Georgia,
+    serif;
+  margin-top: 7px;
+}
+.bracket-list {
+  display: grid;
+  gap: 11px;
+  margin: 18px 0 12px;
+}
+.bracket-row {
+  display: grid;
+  grid-template-columns: 135px 1fr 75px;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+}
+.bracket-row b {
+  text-align: right;
+  white-space: nowrap;
+}
+.bracket-row small {
+  color: #9d4022;
+  font-size: 10px;
+}
+.bar-track {
+  position: relative;
+  height: 8px;
+  background: #e5ede1;
+  border-radius: 5px;
+}
+.bar-track i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 5px;
+  background: #477852;
+}
+.bar-track em {
+  position: absolute;
+  top: -4px;
+  width: 3px;
+  height: 16px;
+  background: #a74724;
+  border-radius: 2px;
+}
+.result-panel {
+  background: #203d2c;
+  color: white;
+}
+.result-panel .eyebrow {
+  color: #c8ddc7;
+}
+.result-panel h2 {
+  margin-top: 12px;
+  font-size: 32px;
+}
+.result-value {
+  font:
+    52px "DM Serif Display",
+    Georgia,
+    serif;
+  margin: 24px 0 8px;
+}
+.result-panel p {
+  color: #e0ecdf;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.result-link {
+  display: inline-block;
+  color: #fff;
+  text-decoration: underline;
+  font-size: 12px;
+  font-weight: 700;
+  margin: 20px 0;
+}
+.timeline {
+  border-top: 1px solid #668171;
+  padding-top: 20px;
+  display: grid;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.timeline div {
+  display: flex;
+  gap: 12px;
+  font-size: 11px;
+}
+.timeline i {
+  width: 9px;
+  height: 9px;
+  background: #c9dec4;
+  border-radius: 50%;
+  margin-top: 3px;
+  flex: none;
+}
+.timeline b {
+  display: block;
+  color: #fff;
+  margin-top: 4px;
+  font-size: 13px;
+}
+.samples-panel svg {
+  width: 100%;
+  margin-top: 20px;
+}
+.samples-panel .hint a {
+  text-decoration: underline;
+}
+:focus-visible {
+  outline: 3px solid #a74724;
+  outline-offset: 3px;
+}
+@media (max-width: 800px) {
+  .hero h1 {
+    font-size: 52px;
+  }
+  .hero-art {
+    height: 260px;
+  }
+  .live-strip {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+  .live-strip div + div {
+    border-left: 0;
+    border-top: 1px solid #668171;
+    padding: 14px 0 0;
+  }
+  .why-section {
+    grid-template-columns: 1fr;
+    gap: 30px;
+    padding: 50px 0 70px;
+  }
+  .why-section h2 {
+    font-size: 40px;
+  }
+  .detail-grid .trade-panel {
+    grid-row: auto;
+  }
+  .bracket-row {
+    grid-template-columns: 105px 1fr 62px;
+    gap: 6px;
+    font-size: 10px;
+  }
+  .result-panel {
+    grid-row: auto;
+  }
+  .section-head {
+    flex-wrap: wrap;
+  }
+  .plot-readout {
+    font-size: 11px;
+  }
+}
+.break-label {
+  font-weight: 700 !important;
+  fill: #334d3b !important;
+}
+@media (max-width: 800px) {
+  header {
+    position: relative;
+    height: 104px;
+    align-items: flex-start;
+    padding-top: 13px;
+    gap: 12px;
+  }
+  header nav {
+    position: absolute;
+    left: 5%;
+    bottom: 0;
+    height: 40px;
+  }
+  header .header-right {
+    align-items: center;
+    gap: 12px;
+  }
+  header .network {
+    display: inline-block;
+    white-space: nowrap;
+  }
+  header .wallet {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+}
+.input input:focus-visible {
+  outline: 2px solid #a74724;
+  outline-offset: 3px;
+}
+@media (max-width: 800px) {
+  .chart text,
+  .payoff svg text,
+  .samples-panel svg text {
+    font-size: 16px;
+  }
+  .chart .axis-title {
+    font-size: 13px;
+  }
+  .chart .marker-label {
+    font-size: 14px !important;
+  }
+}

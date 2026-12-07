@@ -13,7 +13,8 @@ import {
 } from "../format";
 import type { ViewContext, Entry } from "../main";
 import { marketList } from "./marketList";
-import { chart } from "./chart";
+import { chart, bracketOdds } from "./chart";
+import { resultPanel, samplesPanel } from "./result";
 import { payoff } from "./payoff";
 export function marketPage(ctx: ViewContext) {
   const {
@@ -84,11 +85,11 @@ export function marketPage(ctx: ViewContext) {
             </div>
             <div class="legend">
               <span><i></i> Market</span
-              ><span><i class="orange"></i> Your belief</span
-              >${quote ? '<span><i class="purple"></i> After your trade</span>' : ""}
+              >${m.status === 0 ? '<span><i class="orange"></i> Your belief</span>' : ""}
+              ${quote && m.status === 0 ? '<span><i class="purple"></i> After your trade</span>' : ""}
             </div>
           </div>
-          ${chart(e, ctx)}
+          ${chart(e, ctx)} ${bracketOdds(e, ctx)}
           <div class="odds">
             <span class="odds-icon">${curveMark(22)}</span>
             <div>
@@ -99,7 +100,7 @@ export function marketPage(ctx: ViewContext) {
             </div>
           </div>
         </section>
-        ${payoff(ctx)}
+        ${payoff(ctx)} ${m.status !== 0 ? samplesPanel(e) : ""}
         <section class="panel details-panel">
           <div class="section-head">
             <div>
@@ -111,7 +112,7 @@ export function marketPage(ctx: ViewContext) {
             <div><span>Trading closes</span><b>${date(m.tradingEnd)}</b></div>
             <div><span>Settlement time</span><b>${date(m.settleTime)}</b></div>
             <div>
-              <span>Liquidity</span
+              <span>${m.status === 0 ? "Liquidity" : "Backing recorded"}</span
               ><b>${money(units(m.backing, m.collateralDecimals))}</b>
             </div>
             <div>
@@ -130,12 +131,7 @@ export function marketPage(ctx: ViewContext) {
               >
             </div>
           </div>
-          <div class="samples">
-            <b>Observation samples</b
-            ><span
-              >${m.samples.length ? m.samples.map((x) => fdv(sdk.xToFdv(x))).join(" · ") : "Samples appear here once observation begins."}</span
-            >
-          </div>
+          ${m.status === 0 ? `<div class="samples"><b>Observation samples</b><span>${m.samples.length ? `${m.samples.length} recorded` : "Samples appear here once observation begins."}</span></div>` : ""}
         </section>
         ${state(m) === "Open" ? `<section class="panel details-panel"><div class="eyebrow">SUPPORT THIS MARKET</div><h2>Add liquidity</h2><p class="hint">Your deposit keeps a slice of the current curve and earns a share of fees. Funds stay locked until settlement.</p><form id="liquidity-form"><div class="input"><span>$</span><input name="amount" aria-label="Liquidity amount in USDC" type="number" min="0.000001" step="any" placeholder="Amount in USDC" required></div><p class="hint" id="shares-preview">Enter an amount to see estimated shares.</p><button class="primary" type="submit">${account ? "Review deposit" : "Connect wallet"} ↗</button></form></section>` : ""}${account?.address === m.creator && !m.sourceSet && Date.now() / 1000 < Number(m.settleTime - m.window) ? `<section class="panel details-panel"><div class="eyebrow">CREATOR</div><h2>Register settlement source</h2><p class="hint">Use a Raydium CPMM pool paired with this market's collateral or wrapped SOL.</p><form id="source-form" class="source-form"><label>Pool address<input name="pool" required></label><label>Launch token mint<input name="mint" required></label><button class="primary" type="submit">Review source ↗</button></form></section>` : ""}
         <section class="panel details-panel">
@@ -144,7 +140,10 @@ export function marketPage(ctx: ViewContext) {
           <div id="recent">Loading trades...</div>
         </section>
       </div>
-      <aside class="panel trade-panel">
+      ${
+        m.status !== 0
+          ? resultPanel(e)
+          : `<aside class="panel trade-panel">
         <div class="eyebrow">MAKE YOUR MOVE</div>
         <h2>What do you believe?</h2>
         <p>
@@ -218,7 +217,8 @@ export function marketPage(ctx: ViewContext) {
           can be undone. No liquidations.
         </p>
         <div id="action-error"></div>
-      </aside>
+      </aside>`
+      }
     </div>
   </main>`;
 }
