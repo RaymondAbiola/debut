@@ -2,57 +2,91 @@
 
 Price a token's launch before it launches.
 
-Debut is a prediction market for launch valuations on Solana. Instead of a ladder of separate "FDV above $X" contracts, each launch gets one pool where you trade the whole probability curve: where you think the valuation lands and how sure you are. Every position is fully collateralized when it is opened, so a thin pre-launch book can't liquidate anyone.
+Debut is a prediction market for launch valuations on Solana. Instead of a ladder of separate "FDV above $X" contracts, each launch gets one pool where you trade the whole probability curve: where you think the valuation lands and how sure you are, with a budget you choose. Every position is fully collateralized when it is opened, so nobody can be liquidated, and markets settle from the launch pool's own time-weighted price.
 
-It is the first Solana implementation of Paradigm's [Distribution Markets](https://www.paradigm.xyz/2024/12/distribution-markets), with the parts the paper leaves open (fees, liquidity accounting, exits and settlement) designed and built here.
+It is the first Solana implementation of Paradigm's [Distribution Markets](https://www.paradigm.xyz/2024/12/distribution-markets), with the parts the paper leaves open (fees, liquidity accounting, sizing a trade to a budget, exits and settlement) designed and built here.
 
-## Why
+**Live on devnet:** program [`2xHEH5W7Gct8cNFKZ9rnfNKSxsRK17r3ZvJe8M1HXFDh`](https://explorer.solana.com/address/2xHEH5W7Gct8cNFKZ9rnfNKSxsRK17r3ZvJe8M1HXFDh?cluster=devnet), with two markets settling from a real Raydium CPMM pool. See [What is live](#what-is-live).
 
-Launch valuation markets are popular and broken in two different ways.
+## The problem
 
-- **Ladders split the money.** A launch is listed as four to six separate thresholds. Each has its own thin book, they drift out of line with each other, and there is no way to say "around $400M, and I'm fairly sure" in one trade.
-- **Pre-launch perps liquidate people.** With no outside price to anchor them, whoever moves the book controls the mark. In August 2025 one account pushed XPL's pre-launch perp about 2.5x in minutes and liquidated the other side.
+People with money riding on a token launch (airdrop recipients, points farmers, early backers) can't sell before it happens, and the two ways to take a view on a launch's value are both broken.
 
-Debut keeps one pool per launch and has no liquidations at all.
+- **Valuation ladders split the money.** Polymarket lists launches as ladders of separate thresholds, for example [Predict.fun FDV one day after launch](https://polymarket.com/event/predictfun-fdv-above-one-day-after-launch) and [Space FDV one day after launch](https://polymarket.com/event/space-fdv-above-one-day-after-launch): four to six yes/no markets per launch, each with its own thin book. The rungs drift out of line with each other, and there is no way to say "around $400M, and I'm fairly sure" in one trade.
+- **Pre-launch perps liquidate people.** A pre-launch perp has no outside price, so whoever moves its book controls the mark. In August 2025 a few accounts pushed XPL's pre-launch perp on Hyperliquid up about 2.5x in minutes and the cascade liquidated the other side ([Forklog](https://forklog.com/en/sudden-surge-in-xpl-premarket-price-leads-to-17-million-in-liquidations/), [Cointelegraph](https://cointelegraph.com/news/plasma-xpl-whale-manipulation-hyperliquid-justin-sun)).
+
+Debut keeps one pool per launch, has no liquidations at all, and settles from a price that can't be moved inside a block.
 
 ## How it works
 
-The market resolves to `x = ln(FDV)`. Its state is a Normal curve over `x` with a fixed L2 norm, backed by USDC.
+The market resolves to `x = ln(FDV)`, so a Normal curve over `x` is a lognormal curve over the valuation itself. The market's state is that curve, with a fixed L2 norm and backed by USDC.
 
-1. **Trade the curve.** Moving the market from curve `f` to curve `g` gives you the position `g - f`. At resolution you receive `g(x*) - f(x*)`, so you win where your curve is above the old one. Moving the centre is a directional bet; making the curve narrower or wider is a bet on how predictable the launch is.
-2. **Post your worst case.** Your collateral is the largest amount `g - f` can lose. There is no closed form, so the client finds the minimum and the program verifies it: the point must be on the correct side of the old mean, the slope must change sign strictly around it, and a bound on the slope is added so the check can only overcharge.
-3. **Liquidity scales the curve.** LPs keep the slice of the curve they mint, as in the paper, and share what the pool holds at resolution plus fees.
-4. **Settle from the launch pool's own clock.** Once the token is live on Raydium CPMM (against USDC, or against SOL priced through Pyth), anyone checkpoints the pool's time-weighted price during a window ending one day after launch, and settlement takes the median of those averages. Swaps inside a block can't move the running total, so sandwiching a reading does nothing; moving the outcome means holding a distorted price against arbitrage for most of the window. If the launch never happens, the market voids and everyone is refunded.
+1. **Say what you believe and what you'll risk.** "Between $300M and $800M, 80% sure, risk $50." The SDK finds the trade with the highest expected profit under that belief whose cost fits the budget. Expected value has a closed form for Normal curves, and with no fee and enough budget the search lands exactly on your curve, which is the paper's optimal trade.
+2. **Trade the curve.** Moving the market from curve `f` to curve `g` gives you the position `g - f`: at resolution you receive `g(x*) - f(x*)`, so you win where your curve is above the old one. Moving the centre is a directional bet; narrowing or widening the curve is a bet on how predictable the launch is.
+3. **Post your worst case, nothing more.** Your collateral is the largest amount `g - f` can lose. There is no closed form for it, so the client finds the minimum and the program verifies it: the point must be on the far side of the old mean, the slope must change sign strictly around it, and a bound on the slope is added so the check can only overcharge. Nobody is ever liquidated.
+4. **Liquidity scales the curve.** LPs keep the slice of the curve they mint, as in the paper, and share what the pool holds at resolution plus fees.
+5. **Settle from the launch pool's own clock.** Once the token is live on Raydium CPMM (against USDC, or against SOL priced through Pyth), anyone checkpoints the pool's time-weighted price during a window ending one day after launch, and settlement takes the median of those averages. Raydium adds the pre-swap price times elapsed time on every swap; a swap in the same block adds zero time, so sandwiching a reading does nothing. Moving the outcome means holding a distorted price against arbitrage for most of the window. If the launch never happens, the market voids and everyone is refunded.
 
-The full design, including the math and the accounting proof, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+The full design, including the math and the accounting, is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The internal security review is in [docs/SECURITY.md](docs/SECURITY.md).
+
+## Why Solana
+
+- **The math runs on chain.** Every trade evaluates Gaussian curves and verifies the collateral minimum in fixed point inside the program (about 95k compute units a trade, measured in the end-to-end tests), so no trusted server prices anything.
+- **Settlement reads Raydium directly.** The program reads the Raydium CPMM pool and its oracle accounts in the same transaction, with no bridge or relayer, and Pyth's pull oracle covers SOL-quoted pools.
+- **Cheap, permissionless upkeep.** Anyone can record an observation or settle a market for a fraction of a cent, so settlement doesn't depend on one operator.
+
+## What is live
+
+All on devnet, with test money. The launch token is a demo token created for this, with a fixed supply (mint authority revoked).
+
+| | Address |
+| --- | --- |
+| Debut program | [`2xHEH5W7Gct8cNFKZ9rnfNKSxsRK17r3ZvJe8M1HXFDh`](https://explorer.solana.com/address/2xHEH5W7Gct8cNFKZ9rnfNKSxsRK17r3ZvJe8M1HXFDh?cluster=devnet) (IDL published on chain) |
+| Raydium CPMM pool (demo token / test USDC) | [`Gymgnag88T5G4tUUP7FHDpqYBpRPrdBSeTR4dBzwHKv6`](https://explorer.solana.com/address/Gymgnag88T5G4tUUP7FHDpqYBpRPrdBSeTR4dBzwHKv6?cluster=devnet) |
+| Market **DEMO**, open through judging | [`GmWJRrFYUn93kwzeyzh7EHGnjk4GQVeagfJKgVxHnSnb`](https://explorer.solana.com/address/GmWJRrFYUn93kwzeyzh7EHGnjk4GQVeagfJKgVxHnSnb?cluster=devnet) |
+| Market **DEMO FAST**, settled live | [`3icMqswe1ERTKiKyJPpwCHyS3G3Eit41PNVRDCpjQwL6`](https://explorer.solana.com/address/3icMqswe1ERTKiKyJPpwCHyS3G3Eit41PNVRDCpjQwL6?cluster=devnet) |
+| Test USDC mint | [`ExfoZ1zGYa9NUz4jMjrywhJ8sgAvQaCqSa3uu3PCBeFA`](https://explorer.solana.com/address/ExfoZ1zGYa9NUz4jMjrywhJ8sgAvQaCqSa3uu3PCBeFA?cluster=devnet) |
+| Demo launch token | [`9CoVTUs1YRzDhp3Jb8fmQpwoPShFgUCooQaUF5Pgai5b`](https://explorer.solana.com/address/9CoVTUs1YRzDhp3Jb8fmQpwoPShFgUCooQaUF5Pgai5b?cluster=devnet) |
+
+**DEMO FAST, start to finish on devnet (Dec 7, 2026).** Two traders each sized a trade to a $100 budget: alice believed $400M to $650M, bob $80M to $250M. Trading closed after 10 minutes. While swaps ran on the pool, the keeper checkpointed it every two minutes for 20 minutes (7 samples, the first [observe](https://explorer.solana.com/tx/CKEEc8M3L4TFJuenGr1rcVkTxXsD92FBgTRU5x4b8LJe4WvsNCQAHVUaCqvn1AokBC7MbGmM6DYMfZcFT39vScE?cluster=devnet)), then [settled](https://explorer.solana.com/tx/2jCKnZWXeSMVkoNCNtvVfVCgq6iEPbqPEkZsFFkWq5WxproXUQ7tMKiTothvQQ1qwJg1yEEMaMAVyUkkxaHBzJdm?cluster=devnet) at **$505.6M**.
+
+| | Paid in (test USDC) | Claimed |
+| --- | --- | --- |
+| alice | 99.94 ([trade](https://explorer.solana.com/tx/3VokXABGKrHzuThRN54UQRxmhsW3f7YKezk56C2bAJE97u98A3JapAAcGUBqvwxoTBkyA3Ed1bxnUxaLo8maWSoz?cluster=devnet)) | 164.85 ([claim](https://explorer.solana.com/tx/5MEjp3ZZusCqDNEGcFYxBCD9hzkc8gETqKNrNvWBkpsVHaNYaotnfQewxYZp4HJY1GZiZoXeAFdM8pTcHnw3i7xv?cluster=devnet)) |
+| bob | 99.88 ([trade](https://explorer.solana.com/tx/4scNqhZSShLHnVHyqQqW2m7LQhpuSDmJwq9PGUrqEMqVTPyQ8Vjve53jaZUgLtcUSwXhPEEwjnKfauJrN4MxSx1x?cluster=devnet)) | 31.31 ([claim](https://explorer.solana.com/tx/iXjjc8FrfPnuLapbQAf9tQtfi5D3Cx2y4B319NfWvx7VDgGPXCACVMN24CjtaXmP8DvWCFfoxJmrE8yku5TLVxC?cluster=devnet)) |
+| liquidity provider | 2,000.00 | 2,003.67 ([claim](https://explorer.solana.com/tx/2KbdJmZrgLQyHUGa6nKyAtnjBJrwNsifJjy2FZJCMWemZQuPnRfJxzj2pkULggMUjfLwbynpAJe7SLbi5T32SQ5d?cluster=devnet)) |
+
+Everything paid in (2,199.827830) went back out except 2 units of dust (0.000002 USDC).
+
+`packages/devnet` reproduces all of it: `setup.ts` creates the tokens, the pool, both markets and the trades; `churn.ts` swaps on the pool, runs the keeper's plan for the fast market and claims.
 
 ## Repository
 
 | Path | What |
 | --- | --- |
-| `programs/debut` | Anchor 1.2 program: markets, trades, undo, liquidity, price source, settlement, claims |
+| `programs/debut` | Anchor 1.2 program: markets, trades, undo, liquidity, settlement source, observations, settlement, claims |
 | `crates/debut-math` | 12-decimal fixed-point `exp`, `ln`, `sqrt`, Normal curves and the collateral check |
-| `packages/sdk` | TypeScript SDK: a BigInt mirror of the math, PDAs, instruction builders, account decoders, exact quotes |
+| `packages/sdk` | TypeScript SDK: a BigInt mirror of the math, PDAs, instruction builders, account decoders, exact and budget quotes |
 | `packages/keeper` | CLI that records observations and settles or voids markets |
-| `packages/demo` | Runs a complete launch market against any cluster |
+| `packages/demo` | A complete market on a local validator with a Raydium pool fixture |
+| `packages/devnet` | The live devnet setup: real Raydium pool, markets, trades and settlement |
+| `apps/web` | The web app: markets, belief-and-budget trading, payoff charts, portfolio, liquidity, market creation |
 | `idl` | Anchor IDL generated from the program, with TypeScript types |
 | `scripts` | Build, deploy, local demo and IDL generation |
 
-Program id: `2xHEH5W7Gct8cNFKZ9rnfNKSxsRK17r3ZvJe8M1HXFDh`
-
 ## Run it
 
-Requirements: Rust, the Agave CLI (4.4+, which ships `cargo-build-sbf`), platform tools v1.58, Node 22.18+ and pnpm. Regenerating the IDL (`scripts/idl.sh`) also needs anchor-cli 1.2.2.
+Toolchain used and tested: Rust 1.96, Agave 4.4.2 (which ships `cargo-build-sbf` 4.5.0), platform tools v1.58, Anchor crates 1.2.2, Node 24.13 and pnpm 11.8. Regenerating the IDL (`scripts/idl.sh`) also needs anchor-cli 1.2.2. Lockfiles are committed.
 
 ```sh
 pnpm install
 pnpm build:program          # target/deploy/debut.so
 cargo test --workspace      # math and program unit tests
-pnpm test                   # sdk parity tests and keeper tests
+pnpm test                   # sdk (parity, quotes, budget sizing, idl drift) and keeper tests
 pnpm test:e2e               # the real program in litesvm
 ```
 
-The end-to-end suite runs whole markets: liquidity, trades priced exactly as quoted, rejected collateral claims, undo, a sandwiched pool reading that stays honest, a held manipulation that the median ignores, settlement, and claims that each pay exactly what the math predicts with no more than a few units of dust left in the vault. It also covers SOL-quoted pools priced through real Pyth SOL/USD data, stale and missing prices, bogus pools, the void path and claim permissions.
+The end-to-end suite runs whole markets against the compiled program: liquidity, trades priced exactly as quoted, a $50 budget trade charged within budget, rejected collateral claims, undo, a sandwiched pool reading that stays honest, a held manipulation that the median ignores, settlement, and claims that each pay exactly what the math predicts with no more than a few units of dust left in the vault. It also covers SOL-quoted pools priced through real Pyth SOL/USD data, stale and missing prices, bogus pools, Token-2022 collateral being refused, fees of undone trades on a void, and claim permissions. CI runs all of it on every push.
 
 To watch a market from start to finish on a local validator:
 
@@ -74,6 +108,14 @@ carol paid 48.05 USDC, got 87.02 USDC
 liquidity provider put in 10000.00 USDC, got 11700.02 USDC
 ```
 
+### Web app
+
+```sh
+pnpm --filter @debut/web dev     # defaults to devnet; see apps/web/README.md for a local validator
+```
+
+Connect a Wallet Standard wallet (Phantom, Solflare) on devnet. Trading needs devnet SOL for fees and the market's test USDC.
+
 ## Keeper
 
 ```sh
@@ -91,10 +133,6 @@ DEPLOY_KEYPAIR=<keypair file> scripts/deploy.sh devnet
 
 The program id keypair lives at `target/deploy/debut-keypair.json` and is not committed. The script also publishes `idl/debut.json` on chain so explorers can decode Debut transactions.
 
-## Interface
-
-`idl/debut.json` is the program's Anchor IDL: every instruction, account, event and error. The SDK's builders and decoders are written by hand for speed and size, and `packages/sdk/test/idl.test.ts` checks them against the IDL (discriminators, account order and flags, argument and field order, the error table), so the two can't drift apart. `sdk.debutError(codeOrLog)` turns a failed transaction into the program's error name and message.
-
 ## Using the SDK
 
 ```ts
@@ -107,14 +145,18 @@ const chart = sdk.payoffCurve(quote, 6, 50e6, 5e9);             // profit or los
 const odds = sdk.impliedProbability(market, 300e6, 800e6);
 ```
 
-`quoteForBudget` picks the curve with the highest expected profit under your belief whose collateral plus fee fits the budget. `quoteTrade` moves the market all the way to a curve you choose.
+`quoteForBudget` picks the curve with the highest expected profit under your belief whose collateral plus fee fits the budget. `quoteTrade` moves the market all the way to a curve you choose. Every builder takes an optional `programId` for other deployments. `idl/debut.json` is the program's Anchor IDL, and `packages/sdk/test/idl.test.ts` checks the hand-written builders and decoders against it so the two can't drift apart.
+
+## Built during the hackathon
+
+Everything in this repository was written for the Solana Perps and Prediction Markets hackathon, starting December 3, 2026; the commit history shows each step. Open-source work it builds on: the design follows Paradigm's [Distribution Markets](https://www.paradigm.xyz/2024/12/distribution-markets) paper; the program uses Anchor and anchor-spl; clients use `@solana/kit` and `@solana-program/token`; tests use litesvm; the devnet setup uses Raydium's SDK to create the pool and swap. Raydium CPMM and Pyth accounts are read on chain, never modified.
 
 ## Limits
 
 - Positions are held to resolution. The latest trade can be undone exactly; general early exit is open.
 - Settlement reads Raydium CPMM pools quoted in USDC or SOL. Other launch venues (Meteora DLMM and DAMM v2, PumpSwap, Raydium concentrated pools) are not supported yet.
-- The market creator registers the launch pool before observation starts, and it can't change after that.
-- Unaudited.
+- The market creator registers the launch pool before observation starts, and it can't change after that. See [docs/SECURITY.md](docs/SECURITY.md) for this and the other known limitations.
+- Unaudited. The security review in this repo is the team's own.
 
 ## License
 
