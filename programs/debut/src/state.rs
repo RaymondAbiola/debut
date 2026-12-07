@@ -47,6 +47,8 @@ pub struct Market {
     pub fee_bps: u16,
     pub fee_pool: u64,
     pub open_collateral: u64,
+    /// fees kept from undone trades; nobody can claim them back, so a void pays them to LPs
+    pub retained_fees: u64,
     pub trade_count: u64,
     pub deposit_count: u64,
 

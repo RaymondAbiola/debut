@@ -23,7 +23,8 @@ export const DebutErrorCode = {
   TooEarly: 6020,
   NotEnoughSamples: 6021,
   CanSettle: 6022,
-  NotResolved: 6023
+  NotResolved: 6023,
+  UnsupportedCollateral: 6024
 };
 
 export type DebutErrorName = keyof typeof DebutErrorCode;

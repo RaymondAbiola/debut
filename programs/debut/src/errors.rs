@@ -51,6 +51,8 @@ pub enum DebutError {
     CanSettle,
     #[msg("market has not been settled or voided yet")]
     NotResolved,
+    #[msg("collateral must be a classic SPL token mint")]
+    UnsupportedCollateral,
 }
 
 impl From<MathError> for DebutError {

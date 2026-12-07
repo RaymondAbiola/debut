@@ -118,7 +118,10 @@ pub fn claim_lp(ctx: Context<ClaimLp>) -> Result<()> {
     let d = &ctx.accounts.deposit;
     let payout = match m.status {
         MarketStatus::Open => return err!(DebutError::NotResolved),
-        MarketStatus::Void => d.amount,
+        MarketStatus::Void => d
+            .amount
+            .checked_add(pro_rata(m.retained_fees as u128, d.shares, m.total_shares) as u64)
+            .ok_or(DebutError::Math)?,
         MarketStatus::Settled => {
             let dec = m.collateral_decimals;
             let minted = d.minted().eval(m.outcome).map_err(DebutError::from)?;

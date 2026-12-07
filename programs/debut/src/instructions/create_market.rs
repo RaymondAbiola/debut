@@ -68,6 +68,12 @@ pub struct CreateMarket<'info> {
 
 pub fn handler(ctx: Context<CreateMarket>, args: CreateMarketArgs) -> Result<()> {
     let now = Clock::get()?.unix_timestamp;
+    // token-2022 extensions (transfer fees, permanent delegate, hooks) could short or drain the vault
+    require_keys_eq!(
+        *ctx.accounts.collateral_mint.to_account_info().owner,
+        anchor_spl::token::ID,
+        DebutError::UnsupportedCollateral
+    );
     let decimals = ctx.accounts.collateral_mint.decimals;
     require!(decimals <= 12, DebutError::BadParams);
     require!(

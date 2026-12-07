@@ -64,12 +64,13 @@ pub fn handler(ctx: Context<UndoTrade>) -> Result<()> {
         p.collateral,
     )?;
 
-    let (f_mu, f_sigma, amount, index) = (p.f_mu, p.f_sigma, p.collateral, p.index);
+    let (f_mu, f_sigma, amount, fee, index) = (p.f_mu, p.f_sigma, p.collateral, p.fee, p.index);
     let m = &mut ctx.accounts.market;
     m.mu = f_mu;
     m.sigma = f_sigma;
     m.trade_count -= 1;
     m.open_collateral -= amount;
+    m.retained_fees = m.retained_fees.checked_add(fee).ok_or(DebutError::Math)?;
 
     emit!(TradeUndone {
         market: m.key(),

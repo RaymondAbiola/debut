@@ -1182,6 +1182,11 @@
       "code": 6023,
       "name": "NotResolved",
       "msg": "market has not been settled or voided yet"
+    },
+    {
+      "code": 6024,
+      "name": "UnsupportedCollateral",
+      "msg": "collateral must be a classic SPL token mint"
     }
   ],
   "types": [
@@ -1438,6 +1443,13 @@
           },
           {
             "name": "open_collateral",
+            "type": "u64"
+          },
+          {
+            "name": "retained_fees",
+            "docs": [
+              "fees kept from undone trades; nobody can claim them back, so a void pays them to LPs"
+            ],
             "type": "u64"
           },
           {

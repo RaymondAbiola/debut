@@ -1188,6 +1188,11 @@ export type Debut = {
       "code": 6023,
       "name": "notResolved",
       "msg": "market has not been settled or voided yet"
+    },
+    {
+      "code": 6024,
+      "name": "unsupportedCollateral",
+      "msg": "collateral must be a classic SPL token mint"
     }
   ],
   "types": [
@@ -1444,6 +1449,13 @@ export type Debut = {
           },
           {
             "name": "openCollateral",
+            "type": "u64"
+          },
+          {
+            "name": "retainedFees",
+            "docs": [
+              "fees kept from undone trades; nobody can claim them back, so a void pays them to LPs"
+            ],
             "type": "u64"
           },
           {

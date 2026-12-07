@@ -31,6 +31,7 @@ export const DEBUT_ERRORS: DebutErrorInfo[] = [
   { code: 6021, name: "NotEnoughSamples", msg: "not enough observations to settle" },
   { code: 6022, name: "CanSettle", msg: "market has enough observations and must be settled instead" },
   { code: 6023, name: "NotResolved", msg: "market has not been settled or voided yet" },
+  { code: 6024, name: "UnsupportedCollateral", msg: "collateral must be a classic SPL token mint" },
 ];
 
 /** Looks up a program error by code, or finds it in a log line or error message. */

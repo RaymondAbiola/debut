@@ -161,6 +161,7 @@ const marketDecoder = getStructDecoder([
   ["feeBps", getU16Decoder()],
   ["feePool", getU64Decoder()],
   ["openCollateral", getU64Decoder()],
+  ["retainedFees", getU64Decoder()],
   ["tradeCount", getU64Decoder()],
   ["depositCount", getU64Decoder()],
   ["tradingEnd", getI64Decoder()],

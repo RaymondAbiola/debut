@@ -367,3 +367,45 @@ test("a trader who only wants to risk $50 pays at most $50", { skip }, async () 
   assert.equal(spent, q.total);
   assert.ok(spent <= 50n * ONE && spent > 40n * ONE);
 });
+
+test("collateral must be a classic SPL token, not Token-2022", { skip }, async () => {
+  const h = await Harness.start();
+  const TOKEN_2022 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb" as Address;
+  const creator = await h.user();
+  const mint = (await generateKeyPairSigner()).address;
+  h.setMint(mint, 6, 0n);
+  // same bytes, owned by token-2022
+  h.write(mint, h.data(mint)!, 82, TOKEN_2022);
+  const account = await h.tokenAccount(mint, creator.address, 10_000n * ONE);
+  h.write(account, h.data(account)!, 165, TOKEN_2022);
+  const t0 = h.now;
+  const { instruction } = await sdk.ix.createMarket({
+    creator,
+    collateralMint: mint,
+    creatorCollateral: account,
+    tokenProgram: TOKEN_2022,
+    args: {
+      id: 9n, label: sdk.label("T22"), mu: sdk.fdvToX(400e6), sigma: sdk.fromNumber(0.8), sigmaFloor: sdk.fromNumber(0.05),
+      backing: 1_000n * ONE, feeBps: 100, tradingEnd: t0 + 1_000n, settleTime: t0 + 90_000n, window: 3_600n, spacing: 60n,
+      grace: 3_600n, minSamples: 5,
+    },
+  });
+  assert.equal(await h.fails(creator, [instruction]), "UnsupportedCollateral");
+});
+
+test("fees kept from undone trades go to LPs if the market voids", { skip }, async () => {
+  const h = await Harness.start();
+  const { creator, creatorUsdc, market, args } = await setup(h, 7n, 2_000n * ONE);
+  const alice = await trader(h);
+  const a = await doTrade(h, market, alice, sdk.curveFromBelief({ lowUsd: 100e6, highUsd: 300e6 }));
+  await h.send(alice.s, [await sdk.ix.undoTrade({ market, collateralMint: h.usdc, trader: alice.s, traderCollateral: alice.usdc, position: a.position })]);
+  assert.equal((await readMarket(h, market)).retainedFees, a.q.fee);
+
+  h.warpTo(args.settleTime + args.grace + 1n);
+  await h.send(creator, [sdk.ix.voidMarket(market)]);
+  const before = h.balance(creatorUsdc);
+  const dep = await sdk.depositPda(market, 0n);
+  await h.send(creator, [await sdk.ix.claimLp({ market, collateralMint: h.usdc, owner: creator, ownerCollateral: creatorUsdc, deposit: dep })]);
+  assert.equal(h.balance(creatorUsdc) - before, 2_000n * ONE + a.q.fee);
+  assert.equal(h.balance(await sdk.vaultPda(market)), 0n, "nothing left stuck in the vault");
+});
