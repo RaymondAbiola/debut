@@ -7,7 +7,7 @@ import { marketList } from "./views/marketList";
 import { marketPage } from "./views/marketPage";
 import { portfolio } from "./views/portfolio";
 import { createPage } from "./views/createPage";
-import { RPC, PROGRAM, local, chain, FAUCET_MINT } from "./config";
+import { RPC, PROGRAM, local, chain, FAUCET_MINT, REPO_URL } from "./config";
 import { faucetInstructions, faucetKeyPair } from "./faucet";
 import { rpc, accounts, bytes } from "./rpc";
 import {
@@ -318,7 +318,7 @@ function render(preserveInputs = false) {
         : view === "market"
           ? marketPage(ctx)
           : marketList(ctx)) +
-    `<footer><span class="brand">${curveMark()} debut<span class="brand-dot">.</span></span><span>One market. Every possibility.</span><span>Built on Solana <b>↗</b></span></footer>`;
+    `<footer><span class="brand">${curveMark()} debut<span class="brand-dot">.</span></span><span>One market. Every possibility.</span><span class="footer-links"><a href="${REPO_URL}" target="_blank" rel="noopener noreferrer">Source on GitHub <b>↗</b></a><a href="https://solana.com" target="_blank" rel="noopener noreferrer">Built on Solana <b>↗</b></a></span></footer>`;
   bind();
   for (const field of saved) {
     const input = Array.from(

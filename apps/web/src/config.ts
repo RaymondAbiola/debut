@@ -11,3 +11,4 @@ export const FAUCET_MINT = local
   ? undefined
   : import.meta.env.VITE_FAUCET_MINT ||
     "ExfoZ1zGYa9NUz4jMjrywhJ8sgAvQaCqSa3uu3PCBeFA";
+export const REPO_URL = "https://github.com/RaymondAbiola/debut";

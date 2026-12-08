@@ -1,6 +1,6 @@
 import { curveMark } from "./marks";
 import { html } from "./html";
-import { local } from "../config";
+import { local, REPO_URL } from "../config";
 import { short } from "../format";
 import type { ViewContext } from "../main";
 export function header(ctx: ViewContext) {
@@ -22,7 +22,8 @@ export function header(ctx: ViewContext) {
       ><a href="#create" class="${view === "create" ? "active" : ""}">Create</a>
     </nav>
     <div class="header-right">
-      <span class="network"><i></i>${local ? "Localnet" : "Devnet"}</span
+      <a class="gh-link" href="${REPO_URL}" target="_blank" rel="noopener noreferrer">Source on GitHub <span>↗</span></a
+      ><span class="network"><i></i>${local ? "Localnet" : "Devnet"}</span
       ><button class="wallet" id="connect">
         ${account ? short(account.address) : "Connect wallet"} <span>↗</span>
       </button>

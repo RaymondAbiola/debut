@@ -2347,3 +2347,34 @@ footer b {
     scroll-behavior: auto !important;
   }
 }
+
+.gh-link {
+  color: #c3d3c3;
+  font-size: 12px;
+  font-weight: 600;
+  margin-right: 18px;
+  white-space: nowrap;
+}
+.gh-link:hover {
+  color: var(--lime);
+}
+.gh-link span {
+  color: var(--lime);
+}
+footer .footer-links {
+  display: flex;
+  gap: 22px;
+}
+footer .footer-links a:hover {
+  color: #f7faed;
+}
+@media (max-width: 960px) {
+  .gh-link {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  footer {
+    flex-wrap: wrap;
+  }
+}
