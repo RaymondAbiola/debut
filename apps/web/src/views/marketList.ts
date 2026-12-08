@@ -1,24 +1,31 @@
 import { html } from "./html";
-import { heroArt } from "./marks";
+import { curveMark } from "./marks";
 import { local } from "../config";
 import * as sdk from "@debut/sdk";
-import { esc, money, units, fdv, date, state } from "../format";
+import { esc, money, units, fdv, state } from "../format";
 import type { ViewContext, Entry } from "../main";
 
-function miniCurve(e: Entry, min: number, max: number) {
+function curve(e: Entry, min: number, max: number, featured = false) {
   const sigma = sdk.toNumber(e.market.sigma),
     mu = sdk.toNumber(e.market.mu);
   const values = Array.from(
-    { length: 41 },
+    { length: 81 },
     (_, i) =>
-      Math.exp(-(((min + ((max - min) * i) / 40 - mu) / sigma) ** 2) / 2) /
+      Math.exp(-(((min + ((max - min) * i) / 80 - mu) / sigma) ** 2) / 2) /
       sigma,
   );
   const peak = Math.max(...values, 1e-100);
   const line = values
-    .map((v, i) => `${i ? "L" : "M"}${i * 4},${42 - (v / peak) * 35}`)
+    .map((v, i) => `${i ? "L" : "M"}${i * 5},${150 - (v / peak) * 120}`)
     .join(" ");
-  return `<svg class="mini-curve" viewBox="0 0 160 45" aria-hidden="true"><path d="${line} L160,42 L0,42 Z" fill="#e3eee0"/><path d="${line}" fill="none" stroke="#315c3d" stroke-width="2"/></svg>`;
+  const medianX = ((mu - min) / (max - min)) * 400;
+  return `<svg class="${featured ? "featured-curve" : "mini-curve"}" viewBox="0 0 400 165" role="img" aria-label="${esc(sdk.labelText(e.market.label))} valuation distribution, median ${fdv(sdk.impliedMedianFdv(e.market))}">
+    ${[30, 70, 110, 150].map((y) => `<line x1="0" x2="400" y1="${y}" y2="${y}" class="spark-grid"/>`).join("")}
+    <path d="${line} L400,150 L0,150 Z" class="spark-area"/>
+    <path d="${line}" class="spark-line"/>
+    <line x1="${medianX}" x2="${medianX}" y1="25" y2="150" class="spark-median"/>
+    <circle cx="${medianX}" cy="30" r="5" class="spark-dot"/>
+  </svg>`;
 }
 function countdown(timestamp: bigint) {
   const remaining = Number(timestamp) - Date.now() / 1000;
@@ -32,8 +39,36 @@ function countdown(timestamp: bigint) {
       ? `Closes in ${h}h ${min}m`
       : `Closes in ${min}m`;
 }
+function spotlight(e: Entry) {
+  const m = e.market,
+    mid = sdk.impliedMedianFdv(m),
+    mu = sdk.toNumber(m.mu),
+    sigma = sdk.toNumber(m.sigma);
+  return `<div class="spotlight">
+    <div class="spotlight-top"><span class="eyebrow">IN THE SPOTLIGHT</span><span class="badge ${state(m).toLowerCase()}"><i></i>${state(m)}</span></div>
+    <div class="spotlight-title"><span class="token-icon">${esc(sdk.labelText(m.label).slice(0, 1))}</span><div><h2>${esc(sdk.labelText(m.label))}</h2><p>Launch valuation · +1 day</p></div><span class="spotlight-mark" aria-hidden="true">${curveMark(32)}</span></div>
+    <div class="spotlight-price"><strong>${m.status === 1 ? fdv(sdk.xToFdv(m.outcome)) : m.status === 2 ? "Voided" : fdv(mid)}</strong><span>${m.status === 1 ? "Settled valuation" : m.status === 2 ? "Refunds open" : "Market median"}</span></div>
+    ${curve(e, mu - sigma * 3, mu + sigma * 3, true)}
+    <div class="spotlight-axis"><span>${fdv(Math.exp(mu - sigma * 3))}</span><span>Valuation · log scale</span><span>${fdv(Math.exp(mu + sigma * 3))}</span></div>
+    <div class="spotlight-bottom"><div><span>${m.status === 0 ? "MARKET BACKING" : "BACKING RECORDED"}</span><b>${money(units(m.backing, m.collateralDecimals))}</b></div><button type="button" data-market="${e.address}">${state(m) === "Open" ? "Make your call" : "Explore market"}<span aria-hidden="true">↗</span></button></div>
+  </div>`;
+}
 export function marketList(ctx: ViewContext) {
   const { entries, error, status } = ctx;
+  const loading = status === "Loading markets...",
+    unavailable = Boolean(error);
+  const open = entries.filter((e) => state(e.market) === "Open");
+  const unresolved = entries.filter((e) => e.market.status === 0);
+  const sameMint =
+    new Set(unresolved.map((e) => e.market.collateralMint)).size <= 1;
+  const backing = unresolved.reduce(
+    (sum, e) => sum + units(e.market.backing, e.market.collateralDecimals),
+    0,
+  );
+  const latest = entries
+    .filter((e) => e.market.status === 1)
+    .sort((a, b) => Number(b.market.settleTime - a.market.settleTime))[0];
+  const featured = open[0] || latest || entries[0];
   const min = entries.length
     ? Math.min(
         ...entries.map(
@@ -48,121 +83,111 @@ export function marketList(ctx: ViewContext) {
         ),
       )
     : 1;
-  const loading = status === "Loading markets...";
-  const unavailable = Boolean(error);
-  const open = entries.filter((e) => e.market.status === 0);
-  const sameMint = new Set(open.map((e) => e.market.collateralMint)).size <= 1;
-  const backing = open.reduce(
-    (sum, e) => sum + units(e.market.backing, e.market.collateralDecimals),
-    0,
-  );
-  const latest = entries
-    .filter((e) => e.market.status === 1)
-    .sort((a, b) => Number(b.market.settleTime - a.market.settleTime))[0];
-  return html`<main>
-    <div class="hero">
-      <div>
-        <div class="eyebrow">
-          THE LAUNCH MARKET
-          <span class="hero-label"
-            >${local ? "SOLANA LOCALNET" : "SOLANA DEVNET"}</span
+  return html`<main class="home">
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow hero-kicker">
+          <span class="signal-dot"></span> A MARKET FOR WHAT'S NEXT
+        </div>
+        <h1>
+          The next launch.<br /><em>Your call.</em>
+        </h1>
+        <p>
+          Have a view on where a token lands? Put it on the curve. Trade your
+          belief, with a risk you choose.
+        </p>
+        <div class="hero-actions">
+          <a class="hero-cta" href="#market-section"
+            >Explore markets <span aria-hidden="true">↗</span></a
+          ><a
+            class="hero-secondary"
+            href="https://github.com/raymondabiola/debut#how-it-works"
+            target="_blank"
+            rel="noreferrer"
+            >How Debut works <span aria-hidden="true">↗</span></a
           >
         </div>
-        <h1>Have a view?<br /><em>Make it count.</em></h1>
-        <p>
-          Trade where the next token launch lands. One market, every possible
-          outcome.
-        </p>
-        <a class="hero-cta" href="#market-section"
-          >Explore markets <span>↘</span></a
-        >
         <div class="hero-meta">
-          <span><b>01</b> Pick a launch</span
-          ><span><b>02</b> Share your belief</span
-          ><span><b>03</b> Set your risk</span>
+          <span>${curveMark(18)} Every outcome. One market.</span
+          ><span class="hero-network"
+            >${local ? "Localnet" : "Devnet"} · Test funds only</span
+          >
         </div>
       </div>
-      <div class="hero-art">
-        <span class="art-label">ONE LAUNCH, ONE CURVE</span>${heroArt()}
+      <div class="hero-stage">
+        ${loading ? '<div class="spotlight spotlight-loading" role="status"><div class="eyebrow">CONNECTING TO THE CHAIN</div><div class="skeleton-card"></div><p>Finding the next launch...</p></div>' : unavailable ? '<div class="spotlight spotlight-loading"><div class="eyebrow">MARKET DATA UNAVAILABLE</div><h2>The next move starts with real data.</h2><p>Retry below to reconnect to the network.</p></div>' : featured ? spotlight(featured) : '<div class="spotlight spotlight-loading"><div class="eyebrow">THE FIRST MOVE IS YOURS</div><h2>A new launch.<br>A new market.</h2><p>No markets on this network yet.</p><a class="hero-secondary" href="#create">Create a market ↗</a></div>'}
       </div>
-    </div>
+    </section>
     <div class="live-strip">
       <div>
-        <span>MARKETS ON DEVNET</span
+        <span>MARKETS ON ${local ? "LOCALNET" : "DEVNET"}</span
         ><strong
-          >${loading ? "Loading" : unavailable ? "Unavailable" : entries.length}</strong
+          >${loading ? "Loading" : unavailable ? "Unavailable" : String(entries.length).padStart(2, "0")}<small
+            >${loading || unavailable ? "" : `${open.length} open for trading`}</small
+          ></strong
         >
       </div>
       <div>
-        <span>BACKING IN OPEN MARKETS</span
+        <span>BACKING IN UNSETTLED MARKETS</span
         ><strong
-          >${loading ? "Loading" : unavailable ? "Unavailable" : open.length === 0 ? money(0) : sameMint ? `${money(backing)} collateral` : "See markets"}</strong
+          >${loading ? "Loading" : unavailable ? "Unavailable" : sameMint ? money(backing) : "See markets"}<small
+            >Collateral on chain</small
+          ></strong
         >
       </div>
       <div>
         <span>LATEST SCHEDULED SETTLEMENT</span
         ><strong
-          >${loading ? "Loading" : unavailable ? "Unavailable" : latest ? `${esc(sdk.labelText(latest.market.label))} · ${fdv(sdk.xToFdv(latest.market.outcome))}` : "No settlements yet"}</strong
+          >${loading ? "Loading" : unavailable ? "Unavailable" : latest ? fdv(sdk.xToFdv(latest.market.outcome)) : "No results yet"}<small
+            >${latest && !unavailable && !loading ? esc(sdk.labelText(latest.market.label)) : ""}</small
+          ></strong
         >
       </div>
     </div>
     <section class="market-section" id="market-section">
       <div class="section-head">
         <div>
-          <div class="eyebrow">
-            EXPLORE MARKETS
-            <span class="count"
+          <div class="eyebrow">FIND YOUR CONVICTION</div>
+          <h2>
+            The launch board<span class="count"
               >${String(entries.length).padStart(2, "0")}</span
             >
-          </div>
-          <h2>What's launching?</h2>
+          </h2>
         </div>
-        <span class="hint">Valuation, one day after launch</span>
+        <span class="board-note"
+          ><i class="signal-dot"></i> ${local ? "Localnet" : "Devnet"} markets ·
+          on-chain data</span
+        >
       </div>
-      ${error ? `<div class="notice error">${esc(error)} <button id="retry">Try again</button></div>` : ""}${status && !loading ? `<div class="empty">${esc(status)}</div>` : ""}${loading ? `<div class="market-grid skeleton-grid" role="status" aria-label="Loading markets"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>` : ""}
+      ${error ? `<div class="notice error">${esc(error)} <button id="retry">Try again</button></div>` : ""}
+      ${status && !loading ? `<div class="empty">${esc(status)}</div>` : ""}
+      ${loading ? '<div class="market-grid skeleton-grid" role="status" aria-label="Loading markets"><div class="skeleton-card"></div><div class="skeleton-card"></div></div>' : ""}
       <div class="market-grid">
         ${entries
           .map((e) => {
-            const m = e.market;
-            return `<button class="market-card card-${state(m).toLowerCase()}" data-market="${e.address}"><div class="card-top"><span class="token-icon">${esc(sdk.labelText(m.label).slice(0, 1).toUpperCase() || "?")}</span><span class="badge ${state(m).toLowerCase()}"><i></i>${state(m)}</span></div><h3>${esc(sdk.labelText(m.label))}</h3><p>Fully diluted valuation at launch + 1 day</p><div class="card-chart">${miniCurve(e, min, max)}<div><div class="card-number">${m.status === 1 ? fdv(sdk.xToFdv(m.outcome)) : m.status === 2 ? "Voided" : fdv(sdk.impliedMedianFdv(m))}</div><div class="card-caption">${m.status === 1 ? "SETTLED AT" : m.status === 2 ? "REFUNDS OPEN" : "MARKET MEDIAN"}</div></div></div><div class="card-footer"><span>${m.status === 0 ? countdown(m.tradingEnd) : m.status === 1 ? "Settlement complete" : "Refunds open"}</span><span>${m.status === 0 ? "Backing" : "Backing recorded"} <b>${money(units(m.backing, m.collateralDecimals))}</b></span></div>${e.opening ? `<div class="card-opening">Opened at ${fdv(e.opening)}</div>` : ""}</button>`;
+            const m = e.market,
+              mid = sdk.impliedMedianFdv(m);
+            return `<button type="button" class="market-card card-${state(m).toLowerCase()}" data-market="${e.address}">
+          <div class="card-top"><span class="token-icon">${esc(sdk.labelText(m.label).slice(0, 1).toUpperCase() || "?")}</span><span class="badge ${state(m).toLowerCase()}"><i></i>${state(m)}</span><span class="card-arrow" aria-hidden="true">↗</span></div>
+          <h3>${esc(sdk.labelText(m.label))}</h3><p>Fully diluted valuation · one day after launch</p>
+          <div class="card-chart"><div><div class="card-caption">${m.status === 1 ? "SETTLED AT" : m.status === 2 ? "REFUNDS OPEN" : "MARKET MEDIAN"}</div><div class="card-number">${m.status === 1 ? fdv(sdk.xToFdv(m.outcome)) : m.status === 2 ? "Voided" : fdv(mid)}</div></div>${curve(e, min, max)}</div>
+          <div class="card-footer"><span>${m.status === 0 ? countdown(m.tradingEnd) : m.status === 1 ? "Settlement complete" : "Refunds open"}</span><span>${m.status === 0 ? "Backing" : "Backing recorded"} <b>${money(units(m.backing, m.collateralDecimals))}</b></span></div>
+          <div class="card-bottom"><span>${e.opening ? `Opened at ${fdv(e.opening)}` : "Settlement from on-chain observations"}</span><b>${state(m) === "Open" ? "Explore market" : "View result"} ↗</b></div>
+        </button>`;
           })
           .join("")}
       </div>
     </section>
-    <section class="how-strip">
-      <div class="eyebrow">HOW IT WORKS</div>
-      <div class="how-steps">
-        <div>
-          <b>01</b><strong>Share a belief</strong
-          ><span>Choose a valuation range and confidence.</span>
-        </div>
-        <div>
-          <b>02</b><strong>Set your budget</strong
-          ><span>Decide how much you are willing to risk.</span>
-        </div>
-        <div>
-          <b>03</b><strong>Move the curve</strong
-          ><span>Your trade updates the market's view.</span>
-        </div>
-        <div>
-          <b>04</b><strong>Market settles</strong
-          ><span>The launch pool's price determines the result.</span>
-        </div>
-      </div>
-      <a
-        href="https://github.com/raymondabiola/debut#how-it-works"
-        target="_blank"
-        rel="noreferrer"
-        >Read how Debut works ↗</a
-      >
-    </section>
     <section class="why-section">
-      <div>
-        <div class="eyebrow">A DIFFERENT WAY TO TRADE</div>
-        <h2>One belief.<br /><em>One market.</em></h2>
+      <div class="why-copy">
+        <div class="eyebrow">BEYOND YES OR NO</div>
+        <h2>
+          Your belief isn't binary.<br /><em>Your market shouldn't be.</em>
+        </h2>
         <p>
-          Threshold ladders split liquidity across separate yes or no markets.
-          Debut keeps every valuation in one pool.
+          Above this. Below that. Threshold ladders divide one launch into
+          separate bets. Debut puts every valuation on a single curve, with
+          liquidity in one pool.
         </p>
         <div class="evidence">
           <a
@@ -179,24 +204,81 @@ export function marketList(ctx: ViewContext) {
         </div>
       </div>
       <div class="comparison">
-        <div>
-          <span>THE LADDER</span>
+        <div class="compare-ladder">
+          <span>THE USUAL WAY</span>
           <div class="ladder-rows">
-            ${["Threshold A", "Threshold B", "Threshold C", "Threshold D", "Threshold E"].map((x) => `<div><b>${x}</b><span>Yes / No</span></div>`).join("")}
+            ${["Threshold A", "Threshold B", "Threshold C", "Threshold D"].map((x) => `<div><b>${x}</b><span>Yes <i>/</i> No</span></div>`).join("")}
           </div>
-          <p>Separate markets, separate books</p>
+          <p>Separate markets.<br />Fragmented liquidity.</p>
         </div>
         <div class="compare-curve">
-          <span>THE DEBUT CURVE</span
-          ><svg class="mini-curve" viewBox="0 0 160 45" aria-hidden="true">
+          <span>${curveMark(20)} THE DEBUT WAY</span
+          ><svg
+            viewBox="0 0 200 130"
+            role="img"
+            aria-label="Illustration: every valuation in one continuous market"
+          >
             <path
-              d="M0 42 C45 42 50 6 80 6 S115 42 160 42"
+              d="M0 115 C45 115 55 20 100 20 S155 115 200 115 L200 130 L0 130 Z"
+              fill="currentColor"
+              opacity=".12"
+            />
+            <path
+              d="M0 115 C45 115 55 20 100 20 S155 115 200 115"
               fill="none"
-              stroke="#315c3d"
-              stroke-width="2"
+              stroke="currentColor"
+              stroke-width="3"
             />
           </svg>
-          <p>One curve, one pool</p>
+          <p>Every outcome.<br /><b>One pool of liquidity.</b></p>
+        </div>
+      </div>
+    </section>
+    <section class="how-strip">
+      <div class="section-head">
+        <div>
+          <div class="eyebrow">FROM A HUNCH TO A POSITION</div>
+          <h2>Make your first move.</h2>
+        </div>
+        <a
+          href="https://github.com/raymondabiola/debut#how-it-works"
+          target="_blank"
+          rel="noreferrer"
+          >Read the mechanics ↗</a
+        >
+      </div>
+      <div class="how-steps">
+        <div>
+          <b>01 <span aria-hidden="true">↗</span></b
+          ><strong>Call the range.</strong
+          ><span
+            >Choose where you think the launch valuation will land, and how sure
+            you are.</span
+          >
+        </div>
+        <div>
+          <b>02 <span aria-hidden="true">↗</span></b
+          ><strong>Name your risk.</strong
+          ><span
+            >Set your budget. See the collateral, fee and possible payoff before
+            you sign.</span
+          >
+        </div>
+        <div>
+          <b>03 <span aria-hidden="true">↗</span></b
+          ><strong>Move the market.</strong
+          ><span
+            >Your trade reshapes the curve. Every belief contributes to the
+            market's view.</span
+          >
+        </div>
+        <div>
+          <b>04 <span aria-hidden="true">✓</span></b
+          ><strong>Let the launch decide.</strong
+          ><span
+            >The launch pool's observed price determines the result. Claim from
+            your portfolio.</span
+          >
         </div>
       </div>
     </section>

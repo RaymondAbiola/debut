@@ -1,4 +1,5 @@
 import { html } from "./html";
+import { curveMark } from "./marks";
 import * as sdk from "@debut/sdk";
 import {
   esc,
@@ -19,7 +20,7 @@ export function portfolio(ctx: ViewContext) {
     <p>Follow your positions and liquidity in one place.</p>
     ${
       !account
-        ? '<div class="empty">Connect your wallet to see your positions.</div>'
+        ? `<div class="empty empty-state">${curveMark(40)}<h2>Your next move starts here.</h2><p>Connect your wallet to see your positions, follow your returns and claim settled trades.</p><a href="#markets">Explore the launch board ↗</a></div>`
         : `<section class="panel"><div class="section-head"><div><div class="eyebrow">POSITIONS</div><h2>Your trades</h2></div><span class="hint">${positions.length} total</span></div>${
             positions.length
               ? positions
