@@ -89,9 +89,7 @@ export function marketList(ctx: ViewContext) {
         <div class="eyebrow hero-kicker">
           <span class="signal-dot"></span> A MARKET FOR WHAT'S NEXT
         </div>
-        <h1>
-          The next launch.<br /><em>Your call.</em>
-        </h1>
+        <h1>The next launch.<br /><em>Your call.</em></h1>
         <p>
           Have a view on where a token lands? Put it on the curve. Trade your
           belief, with a risk you choose.
@@ -178,6 +176,95 @@ export function marketList(ctx: ViewContext) {
           .join("")}
       </div>
     </section>
+    <section class="problem-section" aria-labelledby="problem-heading">
+      <div class="problem-intro">
+        <div>
+          <div class="eyebrow">THE PROBLEM WITH PRE-LAUNCH MARKETS</div>
+          <h2 id="problem-heading">
+            You're early.<br /><em>The market isn't ready.</em>
+          </h2>
+        </div>
+        <div class="problem-context">
+          <p>
+            Airdrop recipients, points farmers and early backers have value
+            riding on a launch before they can sell. Yet the ways to take a view
+            on that value come with a catch.
+          </p>
+          <div class="problem-audience">
+            <span>Airdrop recipients</span><span>Points farmers</span
+            ><span>Early backers</span>
+          </div>
+        </div>
+      </div>
+      <div class="problem-grid">
+        <article class="problem-card">
+          <div class="problem-card-top">
+            <span class="eyebrow">01 / FRAGMENTED LIQUIDITY</span
+            ><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+              <path
+                d="M3 7h18M8 16h21M3 25h18"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+              <path
+                d="M25 4v6M4 13v6M25 22v6"
+                stroke="currentColor"
+                stroke-width="2"
+              />
+            </svg>
+          </div>
+          <h3>One launch. Too many separate bets.</h3>
+          <p>
+            Valuation ladders split liquidity across separate yes or no markets.
+            Each threshold has its own thin book, and the odds can drift out of
+            line with each other.
+          </p>
+          <div class="problem-takeaway">
+            Your range and confidence don't fit into a single yes or no.
+          </div>
+          <a
+            href="https://polymarket.com/event/predictfun-fdv-above-one-day-after-launch"
+            target="_blank"
+            rel="noreferrer"
+            >See a real launch valuation ladder
+            <span aria-hidden="true">↗</span></a
+          >
+        </article>
+        <article class="problem-card">
+          <div class="problem-card-top">
+            <span class="eyebrow">02 / LIQUIDATION RISK</span
+            ><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+              <path
+                d="M3 8h7l5 9 5-5 9 14M22 26h7v-7"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </div>
+          <h3>A price spike can end your position.</h3>
+          <p>
+            Pre-launch perpetuals have no live token price to anchor their mark.
+            A sharp move in the book can trigger liquidations before the token
+            even launches.
+          </p>
+          <div class="problem-takeaway">
+            The XPL pre-launch market showed how quickly that can happen.
+          </div>
+          <a
+            href="https://cointelegraph.com/news/plasma-xpl-whale-manipulation-hyperliquid-justin-sun"
+            target="_blank"
+            rel="noreferrer"
+            >Read about the XPL liquidations
+            <span aria-hidden="true">↗</span></a
+          >
+        </article>
+      </div>
+    </section>
     <section class="why-section">
       <div class="why-copy">
         <div class="eyebrow">BEYOND YES OR NO</div>
@@ -185,23 +272,18 @@ export function marketList(ctx: ViewContext) {
           Your belief isn't binary.<br /><em>Your market shouldn't be.</em>
         </h2>
         <p>
-          Above this. Below that. Threshold ladders divide one launch into
-          separate bets. Debut puts every valuation on a single curve, with
-          liquidity in one pool.
+          Debut puts your valuation range, confidence and budget into one trade.
+          One pool holds every outcome. Positions are fully collateralized when
+          opened, with no liquidations, and settle from the launch pool's
+          time-weighted price.
         </p>
-        <div class="evidence">
-          <a
-            href="https://polymarket.com/event/predictfun-fdv-above-one-day-after-launch"
-            target="_blank"
-            rel="noreferrer"
-            >See a launch FDV ladder ↗</a
-          ><a
-            href="https://cointelegraph.com/news/plasma-xpl-whale-manipulation-hyperliquid-justin-sun"
-            target="_blank"
-            rel="noreferrer"
-            >Read about pre-launch liquidations ↗</a
-          >
-        </div>
+        <a
+          class="solution-link"
+          href="https://github.com/RaymondAbiola/debut#how-it-works"
+          target="_blank"
+          rel="noreferrer"
+          >See how Debut works ↗</a
+        >
       </div>
       <div class="comparison">
         <div class="compare-ladder">
