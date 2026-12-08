@@ -421,7 +421,8 @@ function bind() {
         window.scrollTo(0, 0);
       }),
   );
-  document.querySelector<HTMLButtonElement>("#connect")!.onclick = connect;
+  document.querySelector<HTMLButtonElement>("#connect")!.onclick = () =>
+    account ? accountMenu() : connect();
   document
     .querySelector<HTMLButtonElement>("#retry")
     ?.addEventListener("click", refresh);
@@ -614,6 +615,39 @@ function notice(message: string, signature?: string) {
   el.innerHTML = `${esc(message)} ${signature ? `<a target="_blank" rel="noreferrer" href="${explorer("tx", signature)}">View transaction ↗</a>` : ""}`;
   document.body.append(el);
   if (signature) setTimeout(() => el.remove(), 15000);
+}
+function accountMenu() {
+  if (!account) return;
+  const overlay = document.createElement("div");
+  overlay.className = "overlay";
+  overlay.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="Wallet"><h2>${esc(wallet?.name ?? "Wallet")}</h2><p>Connected on ${local ? "localnet" : "devnet"}.</p><p class="wallet-address">${esc(account.address)}</p><div class="sheet-actions"><button class="secondary" data-cancel>Close</button><button class="secondary" data-switch>Switch wallet</button><button class="primary" data-disconnect>Disconnect</button></div></div>`;
+  document.body.append(overlay);
+  overlay.onclick = (e) => {
+    if (e.target === overlay) overlay.remove();
+  };
+  overlay.querySelector<HTMLButtonElement>("[data-cancel]")!.onclick = () =>
+    overlay.remove();
+  overlay.querySelector<HTMLButtonElement>("[data-disconnect]")!.onclick =
+    async () => {
+      overlay.remove();
+      await disconnect();
+    };
+  overlay.querySelector<HTMLButtonElement>("[data-switch]")!.onclick =
+    async () => {
+      overlay.remove();
+      await disconnect();
+      await connect();
+    };
+}
+async function disconnect() {
+  try {
+    await wallet?.features["standard:disconnect"]?.disconnect();
+  } catch {}
+  wallet = undefined;
+  account = undefined;
+  positions = [];
+  deposits = [];
+  render();
 }
 async function connect() {
   try {
