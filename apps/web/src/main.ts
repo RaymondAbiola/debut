@@ -170,20 +170,9 @@ function calculate() {
 function scheduleQuote() {
   clearTimeout(timer);
   timer = window.setTimeout(() => {
-    const active = document.activeElement as HTMLInputElement | null;
-    const field = active?.dataset.field;
-    const start = active?.type === "number" ? active.selectionStart : null;
     calculate();
-    render();
-    if (field) {
-      const next = document.querySelector<HTMLInputElement>(
-        `[data-field="${field}"]`,
-      );
-      next?.focus();
-      if (start !== null && next?.type === "text")
-        next.setSelectionRange(start, start);
-    }
-  }, 220);
+    render(false, true);
+  }, 350);
 }
 async function createMarket(event: Event) {
   event.preventDefault();
@@ -280,7 +269,14 @@ export function getViewContext() {
   };
 }
 export type ViewContext = ReturnType<typeof getViewContext>;
-function render(preserveInputs = false) {
+function render(preserveInputs = false, keepTyping = false) {
+  const typing =
+    keepTyping &&
+    document.activeElement instanceof HTMLInputElement &&
+    document.activeElement.dataset.field &&
+    app.contains(document.activeElement)
+      ? document.activeElement
+      : null;
   const saved = preserveInputs
     ? Array.from(
         app.querySelectorAll<HTMLInputElement>("form[id] input[name]"),
@@ -319,7 +315,18 @@ function render(preserveInputs = false) {
           ? marketPage(ctx)
           : marketList(ctx)) +
     `<footer><span class="brand">${curveMark()} debut<span class="brand-dot">.</span></span><span>One market. Every possibility.</span><span class="footer-links"><a href="${REPO_URL}" target="_blank" rel="noopener noreferrer">Source on GitHub <b>↗</b></a><a href="https://solana.com" target="_blank" rel="noopener noreferrer">Built on Solana <b>↗</b></a></span></footer>`;
+  if (typing)
+    app
+      .querySelector(`[data-field="${typing.dataset.field}"]`)
+      ?.replaceWith(typing);
   bind();
+  if (typing?.isConnected) {
+    const [a, b] = [typing.selectionStart, typing.selectionEnd];
+    typing.focus({ preventScroll: true });
+    try {
+      if (a !== null && b !== null) typing.setSelectionRange(a, b);
+    } catch {}
+  }
   for (const field of saved) {
     const input = Array.from(
       app.querySelectorAll<HTMLInputElement>("form[id] input[name]"),
